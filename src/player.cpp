@@ -48,23 +48,6 @@ void playerUpdate(gamestate *gs, player *p) {
 	offset dest;
 	range(i, 3) dest[i] = p->m.pos[i] + p->vel[i];
 
-	// Air maneuver
-	if ((p->jump & 0x20) && (p->inputs[0] || p->inputs[1])) {
-		p->jump &= ~0x20;
-		// Todo:
-		// If I ever support joysticks, I'll probably want a (configurable?) deadzone before
-		// we actually activate our one airburst we can do. For now, any non-zero input works.
-		int64_t m = (int64_t)p->inputs[0]*p->inputs[0] + (int64_t)p->inputs[1]*p->inputs[1];
-		// `m` is only too big for `int32_t` in the worse possible case;
-		// it's far from the scariest number we're `sqrt`ing.
-		int32_t div = sqrt(m);
-		// This `PL_JUMP_SPD/10` business is related to the
-		// steep (but non-vertical) angle that stationary
-		// jumps used to happen at.
-		p->vel[0] += p->inputs[0] * (PL_JUMP_SPD/10) / div;
-		p->vel[1] += p->inputs[1] * (PL_JUMP_SPD/10) / div;
-	}
-
 	queryResults.num = 0;
 	p->prox = velbox_query(p->prox, p->m.pos, p->vel, 2000, &queryResults);
 	unitvec forceDir;
@@ -100,6 +83,25 @@ void playerUpdate(gamestate *gs, player *p) {
 				p->hits = 0;
 			}
 		}
+	}
+
+	// Air maneuver.
+	// We do this last (specifically, after collisions) so that priority is given to
+	// treating this as a wall-jump (if possible, and if they also pressed jump).
+	if ((p->jump & 0x20) && (p->inputs[0] || p->inputs[1])) {
+		p->jump &= ~0x20;
+		// Todo:
+		// If I ever support joysticks, I'll probably want a (configurable?) deadzone before
+		// we actually activate our one airburst we can do. For now, any non-zero input works.
+		int64_t m = (int64_t)p->inputs[0]*p->inputs[0] + (int64_t)p->inputs[1]*p->inputs[1];
+		// `m` is only too big for `int32_t` in the worse possible case;
+		// it's far from the scariest number we're `sqrt`ing.
+		int32_t div = sqrt(m);
+		// This `PL_JUMP_SPD/10` business is related to the
+		// steep (but non-vertical) angle that stationary
+		// jumps used to happen at.
+		p->vel[0] += p->inputs[0] * (PL_JUMP_SPD/10) / div;
+		p->vel[1] += p->inputs[1] * (PL_JUMP_SPD/10) / div;
 	}
 }
 
@@ -225,7 +227,7 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 			// I have to just cave to it eventually.
 			jumpFlag = 0x20;
 		}
-		if (dot(forceDir, jumpDir) > 0) {
+		if (forceDir[2] > 0 || dot(forceDir, jumpDir) > 0) {
 			// `p->jump` also counts jumps (modulus 8) so that we can generate
 			// unique soundIds for back-to-back jumps.
 			// If I didn't clear the `1` and `2` bits, you could jump off surfaces
@@ -247,6 +249,8 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 			// and unlike the walking case we don't want to update `dest` with the velocity change.
 			// (mostly this is to make chained wall jumps feel more impactful,
 			//  but at the cost of normal jumps effectively happening one frame later)
+			// (Update: This arguably also reduces weirdness in the case where we
+			//  permit a long-jump "into" (`dot` < 0) a wall)
 			return;
 		}
 	}

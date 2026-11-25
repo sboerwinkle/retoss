@@ -1,7 +1,8 @@
-- Tweak to vertical jumps
+. Tweak to vertical jumps
+- Fix unexpectedly jumpable surfaces in `/lv_bldgs` (bad/lazy quaternion math?)
 - `examples/` template for just adding solids to an active level
 . Fix /gungame repeat causing failure :(
-- Nerf 'infinite grenades' strat - slightly.
+. Nerf 'infinite grenades' strat - slightly.
 - Chaingun
 - Skybridge
 - Tunnel
