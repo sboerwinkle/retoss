@@ -48,6 +48,23 @@ void playerUpdate(gamestate *gs, player *p) {
 	offset dest;
 	range(i, 3) dest[i] = p->m.pos[i] + p->vel[i];
 
+	// Air maneuver
+	if ((p->jump & 0x20) && (p->inputs[0] || p->inputs[1])) {
+		p->jump &= ~0x20;
+		// Todo:
+		// If I ever support joysticks, I'll probably want a (configurable?) deadzone before
+		// we actually activate our one airburst we can do. For now, any non-zero input works.
+		int64_t m = (int64_t)p->inputs[0]*p->inputs[0] + (int64_t)p->inputs[1]*p->inputs[1];
+		// `m` is only too big for `int32_t` in the worse possible case;
+		// it's far from the scariest number we're `sqrt`ing.
+		int32_t div = sqrt(m);
+		// This `PL_JUMP_SPD/10` business is related to the
+		// steep (but non-vertical) angle that stationary
+		// jumps used to happen at.
+		p->vel[0] += p->inputs[0] * (PL_JUMP_SPD/10) / div;
+		p->vel[1] += p->inputs[1] * (PL_JUMP_SPD/10) / div;
+	}
+
 	queryResults.num = 0;
 	p->prox = velbox_query(p->prox, p->m.pos, p->vel, 2000, &queryResults);
 	unitvec forceDir;
@@ -184,6 +201,7 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 
 	if (p->jump & 3) {
 		unitvec jumpDir;
+		u8 jumpFlag = 0;
 		if (desire[0] || desire[1]) {
 			// The constant mult+div is basically `/sqrt(2)`.
 			// Could maybe do this as multiplying by a hardcoded float,
@@ -197,25 +215,15 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 			// bit closer to 1.0 total magnitude.
 			jumpDir[2] = 23171;
 		} else {
-			// Todo: Second place now that I'm using this.
-			//       Neither case (jump, shoot) is super common though...
-			//       is it worth saving this somewhere?
-			unitvec look;
-			iquat_apply(look, p->m.rot, ((unitvec const){0, FIXP, 0}));
-			// If we're looking completely up or down we get weird results.
-			// Pick a differet vector if we're too close to either pole.
-			// Wouldn't have to go through this nonsense if we sent pitch/yaw directly...
-			if (look[2] > 30000) {
-				iquat_apply(look, p->m.rot, ((unitvec const){0, 0, -FIXP}));
-			} else if (look[2] < -30000) {
-				iquat_apply(look, p->m.rot, ((unitvec const){0, 0, FIXP}));
-			}
-			int32_t div = sqrt(look[0]*look[0] + look[1]*look[1]);
-
-			// This angle was computed as "cos = 0.1", not sure about like degrees/radians
-			jumpDir[0] = look[0] * 3277 / div;
-			jumpDir[1] = look[1] * 3277 / div;
+			// This angle was originally computed as "cos = 0.1",
+			// but then I lopped off the horizontal component, so
+			// now it's just not quite a unit vector.
+			jumpDir[0] = jumpDir[1] = 0;
 			jumpDir[2] = 32604;
+			// Vertical jumps set a flag to let you get a tiny horizontal boost later.
+			// This is a weird concession to the idea of air maneuvering; we'll see if
+			// I have to just cave to it eventually.
+			jumpFlag = 0x20;
 		}
 		if (dot(forceDir, jumpDir) > 0) {
 			// `p->jump` also counts jumps (modulus 8) so that we can generate
@@ -223,7 +231,7 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 			// If I didn't clear the `1` and `2` bits, you could jump off surfaces
 			// so long as you held space. I think I like it as-is though.
 			// (You could also trigger multiple jumps in one frame, a bit weird.)
-			p->jump = (p->jump+4) & 0x1C;
+			p->jump = ((p->jump+4) & 0x1C) + jumpFlag;
 
 			{
 				offset v;
