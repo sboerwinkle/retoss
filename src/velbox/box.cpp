@@ -73,6 +73,9 @@ static char intersects_query(box *o, box *n) {
 		// Outside before, and outside after, and...
 		//   The measurement of "distance between" doesn't cross 0
 		//   (in which case it would be disrupted by a shift of INT_MIN)
+		// TODO: I had some thought about XORing with (d1>>63),
+		//       which might let me do some stuff faster at the cost of being off
+		//       by one unit at most?? Which I'm okay with if it's faster.
 		if (abs(d1) >= r && abs(d2) >= r && (d2-d1 > 0) == (d2-MIN > d1-MIN)) return 0;
 	}
 	return 1;
@@ -596,8 +599,8 @@ box* velbox_findParent(box *guess, INT pos[DIMS], INT vel[DIMS], INT r) {
 
 // Returns the box that was actually used (suitable for the next `guess`).
 // Results are added to the end of `results`, though the user is expected
-// to do their own verification if each is eligible (i.e. may contain
-// false positives).
+// to do their own verification if each is eligible (there could be false
+// positives).
 box* velbox_query(box *guess, INT pos[DIMS], INT vel[DIMS], INT r, list<LEAF*> *results) {
 	box thing;
 	buildThing(&thing, pos, vel, r, vb_now);
