@@ -227,7 +227,9 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 			// I have to just cave to it eventually.
 			jumpFlag = 0x20;
 		}
-		if (forceDir[2] > 0 || dot(forceDir, jumpDir) > 0) {
+		// These checks used to be `>0`, but it's hard to keep our quaternions that precise.
+		// This constant represents an angle of just under 0.6 degrees, so still quite small.
+		if (forceDir[2] > FIXP/100 || dot(forceDir, jumpDir) > FIXP/100) {
 			// `p->jump` also counts jumps (modulus 8) so that we can generate
 			// unique soundIds for back-to-back jumps.
 			// If I didn't clear the `1` and `2` bits, you could jump off surfaces

@@ -524,7 +524,7 @@ static box* findParent(box *guess, box *n) {
 	// edge cases we have to consider.
 	// (Note I'm not sure that's true any more, but why would you want boxes that apocalyptically big?)
 
-	// Todo Maybe provide a faster path in the case where it fits fine in `guess->parent`,
+	// TODO Maybe provide a faster path in the case where it fits fine in `guess->parent`,
 	//      i.e. when it hasn't changed much from last time?
 	INT minParentR = n->r * FIT;
 

@@ -79,10 +79,11 @@ void buildCtx::finalizeTranslate() {
 	range(i, 3) transf.posPending[i] = 0;
 }
 
-// Todo: Is this okay or backwards?
 void buildCtx::rotQuat(iquat const r) {
 	finalizeTranslate();
-	iquat_rotateBy(transf.rot, r);
+	iquat tmp;
+	iquat_mult_slower(tmp, r, transf.rot);
+	memcpy(transf.rot, tmp, sizeof(tmp));
 	iquat_norm(transf.rot);
 }
 

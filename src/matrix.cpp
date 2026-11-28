@@ -45,11 +45,6 @@ void quat_rotateBy(quat x, quat rot){
 	quat_mult(t, rot, x);
 	memcpy(x, t, sizeof(t));
 }
-void iquat_rotateBy(iquat x, iquat const rot) {
-	iquat t;
-	iquat_mult(t, rot, x);
-	memcpy(x, t, sizeof(t));
-}
 
 // These are all busted, need to re-evaluate what I'm expecting to do with `strt`.
 void quat_rotX(quat ret, quat strt, float r){
@@ -80,6 +75,19 @@ void iquat_mult(iquat ret, iquat const a, iquat const b){
 	ret[1]=(b[0] * a[1] + b[1] * a[0] + b[2] * a[3] - b[3] * a[2])/FIXP;
 	ret[2]=(b[0] * a[2] - b[1] * a[3] + b[2] * a[0] + b[3] * a[1])/FIXP;
 	ret[3]=(b[0] * a[3] + b[1] * a[2] - b[2] * a[1] + b[3] * a[0])/FIXP;
+}
+
+// Not sure how much slower actually
+void iquat_mult_slower(iquat ret, iquat const a, iquat const b){
+	ret[0]=(b[0] * a[0] - b[1] * a[1] - b[2] * a[2] - b[3] * a[3]);
+	ret[1]=(b[0] * a[1] + b[1] * a[0] + b[2] * a[3] - b[3] * a[2]);
+	ret[2]=(b[0] * a[2] - b[1] * a[3] + b[2] * a[0] + b[3] * a[1]);
+	ret[3]=(b[0] * a[3] + b[1] * a[2] - b[2] * a[1] + b[3] * a[0]);
+
+	range(i, 4) {
+		ret[i] += (ret[i] >= 0) ? FIXP/2 : -FIXP/2;
+		ret[i] /= FIXP;
+	}
 }
 
 void quat_apply(float dest[3], quat q, float src[3]) {

@@ -36,7 +36,6 @@ extern void vec_norm(unitvec v);
 extern void quat_norm(quat t);
 extern void iquat_norm(iquat x);
 extern void quat_rotateBy(quat x, quat rot);
-extern void iquat_rotateBy(iquat x, iquat const rot);
 /* Need to re-evaluate what to do with `strt`
 extern void quat_rotX(quat ret, quat strt, float r);
 extern void quat_rotY(quat ret, quat strt, float r);
@@ -48,6 +47,7 @@ extern void quat_rotZ(quat ret, quat strt, float r);
 // Composing conversions between coordinate systems: left-to-right
 extern void quat_mult(quat ret, quat a, quat b);
 extern void iquat_mult(iquat ret, iquat const a, iquat const b);
+extern void iquat_mult_slower(iquat ret, iquat const a, iquat const b);
 
 extern void quat_apply(float dest[3], quat q, float src[3]);
 extern void iquat_apply(unitvec dest, iquat q, unitvec const src);

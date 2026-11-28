@@ -1,5 +1,51 @@
+- Enemies
+	- Enemies in-game and rendered
+	- Can be killed
+	- Bounce off surfaces, brownian motion
+	- Damage + launch on contact
+	- Periodically check for nearby surfaces
+		Try to remain within a certain relative speed
+		If lost, try to return somehow (check larger area? Remember last seen surface?)
+			"lost" logic should account for "over-shot target" scenario
+		Surface check is processed on a delay, so we only need to do it on the real timeline
+	- Despawn if lost for too long
+	- Raycast to players (rifle range?) and alert
+		Also processed on a delay
+		Alerted enemies only raycast their target, and more aggressively
+		un-alert if they can't re-aquire
+	- Alert enemies look different if they're locked on to someone else?
+	- Alert enemies accelerate towards you
+		Aiming will be fun...
+	- Tool for spawning enemies
+		Rules below are all designed so that optimal production can be attained by spawning waves of 3.
+		Create one every `spawn` ticks
+			There are 3 "quick spaces" which can accept one unit immediately, otherwise must wait `package`.
+			Can abort `package` phase if quick space frees up
+				`package` progress saved for next time
+			Begin `spawn` of next one once previous is away (in quick space, or packaged)
+		Spawning is on a short `cooldown` (a "normal" click spawns one, but holding spawns multiple)
+			Spawning from quick spaces is prioritized
+			(no penalty for holding on to packaged units)
+		spawning/packaging/stocking progress is "stunned" (no progress):
+			during `cooldown` and for an additional `stun` after.
+			(`stun` is thus a penalty paid once per spawn wave)
+		We want `3*package > stun`
+			If quick spaces are full, it's efficient to spawn them;
+			the 3 saved `package` phases outweigh the `stun`.
+	- Spawner enemy?
+		Would use the provided tool, probably, as a nice touch
+		Ideally it should be skittish, but I'm not sure what that looks like
+		Instead of targeting player, tries to pick a near(ish) spot which
+			it can see, but
+			that spot can't see the offending player
+		Maybe have some protections so it doesn't try to flee underground, that would be a problem lol
+- shifting level
+	- Add destructable blocks
+	- Grid of emitters with varying speeds along bottom
+	- Blocks destroyed at top
+	- Spawn point adjustment task to keep things grounded
 . Tweak to vertical jumps
-- Fix unexpectedly jumpable surfaces in `/lv_bldgs` (bad/lazy quaternion math?)
+. Fix unexpectedly jumpable surfaces in `/lv_bldgs` (bad/lazy quaternion math?)
 - `examples/` template for just adding solids to an active level
 . Fix /gungame repeat causing failure :(
 . Nerf 'infinite grenades' strat - slightly.

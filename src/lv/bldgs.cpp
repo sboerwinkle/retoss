@@ -135,7 +135,7 @@ extern "C" void lv_bldgs(gamestate *gs) {
 
 	*/
 
-	taskTdm_spawnAll(gs, tdmData);
+	if (tdmData) taskTdm_spawnAll(gs, tdmData);
 
 	launch->decr();
 	launch = NULL;
@@ -616,8 +616,8 @@ static void bldg(gamestate *gs) {
 
 	gp("pillar.1");
 	bctx.pos(pvar("pos", (offset const){-11600, 0, 15000}));
-	bctx.rot(rvar("rot", (int32_t const[]){23170, 0, 23170}));
-	bctx.add(svar("size", (offset const){30000, 2600, 5000}), var("tex", 5));
+	bctx.rot(rvar("rot", (int32_t const[]){0, 0, 23170}));
+	bctx.add(svar("size", (offset const){30000, 5000, 2600}), var("tex", 5));
 	bctx.peek();
 
 	gp("pillar.2");
@@ -640,8 +640,8 @@ static void bldg(gamestate *gs) {
 
 	gp("pillar.5");
 	bctx.pos(pvar("pos", (offset const){11600, 0, 15000}));
-	bctx.rot(rvar("rot", (int32_t const[]){23170, 0, 23170}));
-	bctx.add(svar("size", (offset const){30000, 2600, 5000}), var("tex", 5));
+	bctx.rot(rvar("rot", (int32_t const[]){0, 0, 23170}));
+	bctx.add(svar("size", (offset const){30000, 5000, 2600}), var("tex", 5));
 	bctx.peek();
 
 	gp("pillar.6");
