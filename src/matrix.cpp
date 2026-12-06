@@ -10,6 +10,17 @@
 
 #include "matrix.h"
 
+void norm_zeroSafe(float v[3]) {
+	float m = sqrtf(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
+	if (!m) {
+		v[0] = 1;
+		v[1] = 0;
+		v[2] = 0;
+	} else {
+		range(i, 3) v[i] /= m;
+	}
+}
+
 void vec_norm(unitvec v) {
 	// See comments about integer sqrt in `iquat_norm` (which was written first)
 	int32_t len = sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);

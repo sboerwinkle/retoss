@@ -148,7 +148,6 @@ static char trans(gamestate *gs, void **ptr) {
 	if (seriz_reading) data->l.init();
 
 	transItemCount(&data->l);
-
 	rangeconst(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
 		transMover(peep, T_PROJ);
@@ -209,7 +208,25 @@ void taskPeepers_draw(void *_data, int32_t now) {
 	range(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
 		drawBillboard(peep->oldPos, peep->pos, TEX_PEEP, 0.0/64, 48.0/64, 16.0/64, r);
-		// TODO draw iris etc
+	}
+
+	// Iris smaller than eyeball
+	r/=2;
+
+	// Not sure if re-looping this data (bad memory access pattern)
+	// is worth saving the extra GL Uniform writes. Oh well.
+	selectPaneSprite(TEX_PEEP, 0.0/64, 32.0/64, 16.0/64, r);
+	// Eventually they will actually look different directions lol
+	float facing[3] = {1, 0, 0};
+	offset p1, p2;
+	range(i, data->l.num) {
+		taskPeeper *peep = &data->l[i];
+		// Doing this math twice is inefficient, could maybe add an offset to `drawPane` if this is a common pattern.
+		range(j, 3) {
+			p1[j] = peep->oldPos[j] + (int64_t)(facing[j]*RADIUS);
+			p2[j] = peep->pos[j]    + (int64_t)(facing[j]*RADIUS);
+		}
+		drawPane(p1, p2, facing, r);
 	}
 
 	resetAfterBillboards();

@@ -737,7 +737,23 @@ void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
 	glDrawArrays(GL_TRIANGLES, vertexIndex, 36);
 }
 
-void drawBillboard(offset p1, offset p2, int tex, float x, float y, float w, int64_t r) {
+// Assumes `facing` is normalized
+static void coordSystemFromFacing(float vx[3], float vy[3], float facing[3]) {
+	float m = sqrtf(facing[0]*facing[0] + facing[1]*facing[1]);
+	vx[2] = 0;
+	// todo: For extremely small `m`, might be better to use the `!m` case.
+	//       Not sure exactly how small though, and it's not a problem yet.
+	if (!m) {
+		vx[0] = 1;
+		vx[1] = 0;
+	} else {
+		vx[1] =  facing[0]/m;
+		vx[0] = -facing[1]/m;
+	}
+	cross(vy, facing, vx);
+}
+
+void selectPaneSprite(int tex, float x, float y, float w, int64_t r) {
 	x += 1.0f / (1<<8);
 	y += 1.0f / (1<<8);
 	w -= 1.0f / (1<<7);
@@ -748,20 +764,59 @@ void drawBillboard(offset p1, offset p2, int tex, float x, float y, float w, int
 	glUniform1f(u_main_transparency, 1.0);
 	// We skip `u_main_rot` - it's just for lighting,
 	// and the "pane" mesh's normals are all 0 anyway.
+}
 
-	// TODO I'm sure I can do better than a matrix mult where almost everything is 0 lol
+// Todo: Clean up existing usages of `drawBillboard` that can benefit from an explicit `selectPaneSprite`.
+void drawBillboard(offset p1, offset p2, int tex, float x, float y, float w, int64_t r) {
+	selectPaneSprite(tex, x, y, w, r);
+	float matWorld[16] = {0};
+
+	float facing[3];
+	matWorld[15] = 1;
+	range(i, 3) {
+		int64_t x1 = p1[i] - gfx_camPos1[i];
+		int64_t x2 = p2[i] - gfx_camPos2[i];
+		matWorld[12+i] = x1 + gfx_interpRatio*(x2-x1);
+		facing[i] = -matWorld[12+i];
+	}
+
+	norm_zeroSafe(facing);
+	float vx[3], vy[3];
+	coordSystemFromFacing(vx, vy, facing);
+	// Todo: Some similar code to `drawPane` here, maybe refactor to be shared somehow?
+	range(i, 3) {
+		matWorld[i] = r*vx[i];
+		matWorld[8+i] = r*vy[i];
+	}
+
+	float matScreen[16];
+	mat4Multf(matScreen, matWorldToScreen, matWorld);
+	glUniformMatrix4fv(u_main_modelview, 1, GL_FALSE, matScreen);
+
+	glDrawArrays(GL_TRIANGLES, vtxIdx_pane, 6);
+}
+
+void drawPane(offset p1, offset p2, float *facing, int64_t r) {
+	float vx[3], vy[3];
+	coordSystemFromFacing(vx, vy, facing);
+	drawPane(p1, p2, vx, vy, r);
+}
+
+void drawPane(offset p1, offset p2, float *vx, float *vy, int64_t r) {
+	// todo maybe revisit this, I'm pretty sure it's correct but
+	//      maybe it could be more legible / idiomatic
 	float matWorld[16] = {0};
 	matWorld[15] = 1;
 	range(i, 3) {
 		int64_t x1 = p1[i] - gfx_camPos1[i];
 		int64_t x2 = p2[i] - gfx_camPos2[i];
 		matWorld[12+i] = x1 + gfx_interpRatio*(x2-x1);
+		matWorld[i] = r*vx[i];
+		matWorld[8+i] = r*vy[i];
 	}
+
 	float matScreen[16];
 	mat4Multf(matScreen, matWorldToScreen, matWorld);
-
-	matScreen[0] = r*ifovX;
-	matScreen[9] = r*ifovY;
 	glUniformMatrix4fv(u_main_modelview, 1, GL_FALSE, matScreen);
 
 	glDrawArrays(GL_TRIANGLES, vtxIdx_pane, 6);
