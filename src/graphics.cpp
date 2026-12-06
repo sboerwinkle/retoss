@@ -53,6 +53,7 @@ char const * const texSrcFiles[NUM_TEXS] = {
 	"guy.png",
 	"guy.2.png",
 	"snakes.png",
+	"peeper.png",
 };
 GLuint textures[NUM_TEXS];
 

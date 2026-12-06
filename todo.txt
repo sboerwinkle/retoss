@@ -3,6 +3,7 @@
 	- Can be killed
 	- Bounce off surfaces, brownian motion
 	- Damage + launch on contact
+		reverse / "vacuum" launch? Might be more hazardous
 	- Periodically check for nearby surfaces
 		Try to remain within a certain relative speed
 		If lost, try to return somehow (check larger area? Remember last seen surface?)
@@ -13,9 +14,14 @@
 		Also processed on a delay
 		Alerted enemies only raycast their target, and more aggressively
 		un-alert if they can't re-aquire
-	- Alert enemies look different if they're locked on to someone else?
+	- Alert enemy appearance
+		red iris, should pulse and/or waver some
 	- Alert enemies accelerate towards you
-		Aiming will be fun...
+		Aim math!
+		Moved this to aim_math.txt, which I'm not going to check in.
+		It was really bad, basically I'm going to have to take a shortcut
+			and estimate time to collision based on just the relative velocity towards/away,
+			and then aim to hit the expected impact point
 	- Tool for spawning enemies
 		Rules below are all designed so that optimal production can be attained by spawning waves of 3.
 		Create one every `spawn` ticks
@@ -39,11 +45,26 @@
 			it can see, but
 			that spot can't see the offending player
 		Maybe have some protections so it doesn't try to flee underground, that would be a problem lol
+	- Secondary spawn type (RMB with spawn tool): beacon
+		Probably have slightly different move parameters
+			further from surface, lower cruising speed
+		Regular enemies prefer to follow a beacon as opposed to a surface
+			not sure how actively they should seek beacons, as there could be many
+		They should probably attack the same as regular enemies
+			this prevents them just vacuuming up enemies for a rocket user to handle in batches
+			maybe give them no damage but increased knockback?
 - shifting level
 	- Add destructable blocks
 	- Grid of emitters with varying speeds along bottom
 	- Blocks destroyed at top
 	- Spawn point adjustment task to keep things grounded
+- fix "rocket_clip" save...
+- Give players a full-fledged `solid`, clean up grenade/rocket impact code
+	- Probably move `rot`/`oldRot` to solid with this
+- Get rid of `selection`
+- DIV macro for (x+FIXP/2)>>FIXP_BITS
+	Start w/ "slow" iquat math, verify no negative impact
+	Maybe add more places?
 . Tweak to vertical jumps
 . Fix unexpectedly jumpable surfaces in `/lv_bldgs` (bad/lazy quaternion math?)
 - `examples/` template for just adding solids to an active level
@@ -112,7 +133,6 @@
 		Split out homunculus vs tombstone
 		For now, view params aren't affected
 		"head" solid, draw fn, and draw fn arg in player.
-- Get rid of `selection`
 - Outdoor maps: via /hmap or editor?
 . Heightmap levels
 - Enemies would be cool

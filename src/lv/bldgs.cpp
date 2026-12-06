@@ -635,6 +635,19 @@ static void bldg(gamestate *gs) {
 	gp("pillar.4");
 	bctx.pos(pvar("pos", (offset const){11600, -11600, 15000}));
 	bctx.rot(rvar("rot", (int32_t const[]){0, 0, 23170}));
+	/* Mimics collision math to see how accurately the rotations combined
+	imat tmp;
+	imatFromIquat(tmp, bctx.transf.rot);
+	unitvec in, out;
+	in[0]=in[1]=0;
+	in[2]=FIXP;
+	imat_apply(out, tmp, in);
+	printf("(%d, ", out[2]);
+	in[2]=0;
+	in[1]=FIXP;
+	imat_apply(out, tmp, in);
+	printf("%d)\n", out[2]);
+	*/
 	bctx.add(svar("size", (offset const){30000, 2600, 2600}), var("tex", 5));
 	bctx.peek();
 

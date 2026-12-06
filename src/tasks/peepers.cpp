@@ -1,0 +1,257 @@
+#include <math.h>
+#include "../util.h"
+
+#include "../matrix.h"
+#include "../gamestate.h"
+
+#include "../collision.h"
+#include "../game_gamestate.h"
+#include "../graphics.h"
+#include "../player.h"
+#include "../serialize.h"
+#include "../task.h"
+
+#include "peepers.h"
+
+#define RADIUS 800
+// How many might be added during forward simulation?
+// Controls the padding on list allocations.
+// Exceeding this will mean a re-allocation.
+#define PEEPER_COUNT_PAD 5
+
+// TODO Peepers can probably coast along for several frames at a time while idle,
+//      which means their physics can avoid continuous re-checks in that state
+//      (just check the box's list of actual intersects)
+
+// todo: is this common enough to do something with?
+static void putVb(taskPeeper *peep, box *guess) {
+	box *tmp = velbox_alloc();
+	peep->b = tmp;
+	memcpy(tmp->pos, peep->oldPos, sizeof(tmp->pos));
+	range(i, 3) tmp->vel[i] = peep->pos[i] - peep->oldPos[i];
+	tmp->r = RADIUS;
+	tmp->end = tmp->start + 1;
+	tmp->data = peep;
+	velbox_insert(guess, tmp);
+}
+
+static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toCheck);
+
+static char step(gamestate *gs, void *_data) {
+	taskPeeperData *data = (taskPeeperData*)_data;
+	list<taskPeeper> &l = data->l;
+
+	list<mover*> toCheck;
+	toCheck.init();
+	range(i, l.num) {
+		taskPeeper *peep = &l[i];
+		if (peeperPhysics(gs, peep, &toCheck)) {
+			l.quickRmAt(i);
+			if (i < l.num) {
+				// Last item was moved into *peep
+				peep->b->data = peep;
+			}
+			i--;
+		}
+	}
+	toCheck.destroy();
+
+	range(i, l.num) {
+		taskPeeper *peep = &l[i];
+		// A prospective parent got stored in `peep->b` during `peeperPhysics`.
+		putVb(peep, peep->b);
+	}
+
+	return !l.num;
+}
+
+// Originally based on player physics
+static char physLe(mover* const &a, mover* const &b) {
+	int32_t aPl = a->type & T_PLAYER;
+	int32_t bPl = b->type & T_PLAYER;
+	if (aPl != bPl) return !!aPl;
+	return a->pos[2] >= b->pos[2];
+}
+
+static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toCheck) {
+	list<mover*> &toCheck = *_toCheck;
+
+	memcpy(peep->oldPos, peep->pos, sizeof(offset));
+	range(i, 3) {
+		peep->pos[i] += peep->vel[i];
+	}
+	box *parent = peep->b->parent;
+	// 1-frame boxes, so it must be dead
+	velbox_reclaimDead(peep->b);
+
+	offset dest;
+	memcpy(dest, peep->pos, sizeof(dest));
+	unitvec forceDir;
+	offset contactVel;
+	int32_t time; // unused
+
+	toCheck.num = 0;
+	// TODO these guys are expected to move quite fast,
+	//      and will maintain what they consider to be "stationary",
+	//      so can use that relative velocity in the query radius here.
+	peep->b = velbox_query(parent, peep->oldPos, peep->vel, 3*RADIUS, &toCheck);
+	// TODO Do I need this? Do I want this or care?
+	toCheck.qsort(physLe);
+
+	rangeconst(iter, toCheck.num) {
+		mover *other = toCheck[iter];
+		int32_t type = other->type & T_MASK;
+		if (type == T_PROJ) {
+			// Don't collide with rockets or grenades
+			continue;
+		}
+		solid *s;
+		solid tmp;
+		if (!type) {
+			s = solidFromMover(other);
+		} else if (type == T_PLAYER) {
+			// TODO This is duplicated w/ rockets (and grenades),
+			//      but should go away once we give
+			//      players a full-fledged solid.
+			tmp.m = *other;
+			tmp.dimens[0] = tmp.dimens[1] = tmp.dimens[2] = PLAYER_SHAPE_RADIUS;
+			// `tex`, `b`, and `clone` don't matter
+			s = &tmp;
+		} else {
+			printf("tasks/peepers: bad type 0x%X\n", type);
+			continue;
+		}
+
+		int64_t dist = collide_check(peep->oldPos, dest, RADIUS, s, forceDir, contactVel, &time);
+		if (!dist) continue;
+		range(i, 3) contactVel[i] += peep->vel[i];
+		range(i, 3) dest[i] += forceDir[i] * dist / FIXP;
+		int64_t normalForce = -dot(contactVel, forceDir);
+		if (normalForce <= 0) continue;
+		// Not sure how physically realistic this is.
+		// It's also completely different from how grenades bounce
+		// (which is exponential decay, not linear).
+		// I'm just doing it this way b/c I want to lol
+		if (normalForce > 200) normalForce += normalForce - 200;
+		range(i, 3) peep->vel[i] += normalForce * forceDir[i] / FIXP;
+		// Not sure if I want any sort of friction, for now I just don't do it.
+	}
+
+	memcpy(peep->pos, dest, sizeof(dest));
+
+	return 0;
+}
+
+static char trans(gamestate *gs, void **ptr) {
+	if (seriz_reading) *ptr = new taskPeeperData;
+	taskPeeperData *data = (taskPeeperData*)*ptr;
+	if (seriz_reading) data->l.init();
+
+	transItemCount(&data->l);
+
+	rangeconst(i, data->l.num) {
+		taskPeeper *peep = &data->l[i];
+		transMover(peep, T_PROJ);
+		transOffset(peep->vel);
+	}
+
+	return 0;
+}
+
+static void copy(void **_to, void *_from) {
+	taskPeeperData *from = (taskPeeperData*)_from;
+	taskPeeperData *to = new taskPeeperData;
+	*_to = to;
+
+	to->l.init(from->l.num + PEEPER_COUNT_PAD);
+	to->l.addAll(&from->l);
+
+	rangeconst(i, to->l.num) {
+		taskPeeper* peep = &to->l[i];
+		peep->b = (box*)peep->b->clone.ptr;
+		peep->b->data = peep;
+	}
+}
+
+static void destroy(void *_data) {
+	taskPeeperData *data = (taskPeeperData*)_data;
+
+	// No need to clean up our boxes.
+	// During a game cleanup the velbox heirarchy will already be torn down,
+	// and we only explicitly request a destroy after all peepers are gone.
+
+	data->l.destroy();
+	delete data;
+}
+
+// This stuff mostly just copied from grenades. Maybe needs cleanup.
+void taskPeepers_clear(void *_data) {
+	taskPeeperData *data = (taskPeeperData*)_data;
+	list<taskPeeper> &l = data->l;
+	range(i, l.num) {
+		velbox_reclaimDead(l[i].b);
+	}
+	l.num = 0;
+}
+void taskPeepers_clear2(void *_data) {
+	taskPeeperData *data = (taskPeeperData*)_data;
+	list<taskPeeper> &l = data->l;
+	range(i, l.num) {
+		velbox_remove(l[i].b);
+	}
+	l.num = 0;
+}
+
+void taskPeepers_draw(void *_data, int32_t now) {
+	taskPeeperData *data = (taskPeeperData*)_data;
+	int64_t r = RADIUS;
+	range(i, data->l.num) {
+		taskPeeper *peep = &data->l[i];
+		drawBillboard(peep->oldPos, peep->pos, TEX_PEEP, 0.0/64, 48.0/64, 16.0/64, r);
+		// TODO draw iris etc
+	}
+
+	resetAfterBillboards();
+}
+
+void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent) {
+	void **tmp = singletonTaskEnd(gs, TSK_PEEPERS);
+	taskPeeperData *tsk;
+	if (*tmp == NULL) {
+		*tmp = tsk = new taskPeeperData;
+		tsk->l.init(PEEPER_COUNT_PAD);
+	} else {
+		tsk = (taskPeeperData*)*tmp;
+	}
+	list<taskPeeper> &l = tsk->l;
+	char moved = (l.num == l.max);
+	taskPeeper *peep = &tsk->l.add();
+	// I may think of a better way to do this eventually
+	if (moved) {
+		rangeconst(i, l.num - 1) {
+			l[i].b->data = &l[i];
+		}
+	}
+
+	range(i, 3) {
+		peep->oldPos[i] = -1;
+	}
+	memcpy(peep->pos, p1, sizeof(offset));
+	memcpy(peep->vel, vel, sizeof(offset));
+
+	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
+	memset(peep->rot, 0, sizeof(iquat));
+
+	peep->type = T_PROJ; // TODO T_PROJ safety check
+
+	// a dead box with the right parent
+	peep->b = velbox_alloc();
+	peep->b->parent = parent;
+}
+
+void taskPeepers_define(taskDefn *d) {
+	d->step = &step;
+	d->trans = &trans;
+	d->copy = &copy;
+	d->destroy = &destroy;
+}

@@ -27,6 +27,7 @@ struct taskInstance {
 #define TSK_RAILS 140
 #define TSK_DYNAMICS 200
 #define TSK_DO_PLAYERS 300
+#define TSK_PEEPERS 350
 #define TSK_ROCKET 400
 #define TSK_GRENADES 450
 #define TSK_RIFLE_SHOT 500

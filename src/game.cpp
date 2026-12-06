@@ -45,6 +45,7 @@
 #include "tasks/blast.h"
 #include "tasks/grenades.h"
 #include "tasks/gunGame.h"
+#include "tasks/peepers.h"
 #include "tasks/rocket.h"
 #include "tasks/stock.h"
 #include "tasks/tdmScore.h"
@@ -1536,6 +1537,8 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 			tskBlast_draw(t->data, now);
 		} else if (t->defn->id == TSK_GRENADES) {
 			taskGrenades_draw(t->data, now);
+		} else if (t->defn->id == TSK_PEEPERS) {
+			taskPeepers_draw(t->data, now);
 		} else if (t->defn->id == TSK_ROCKET) {
 			taskRocket_draw(t->data);
 		}

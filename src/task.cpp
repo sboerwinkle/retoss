@@ -12,6 +12,7 @@
 #include "tasks/grenades.h"
 #include "tasks/gunGame.h"
 #include "tasks/killPlane.h"
+#include "tasks/peepers.h"
 #include "tasks/rails.h"
 #include "tasks/rifleShot.h"
 #include "tasks/rocket.h"
@@ -51,6 +52,7 @@ void task_init() {
 	add(TSK_GRENADES, &taskGrenades_define);
 	add(TSK_GUNGAME, &taskGunGame_define);
 	add(TSK_KILL_PLANE, &defineTask_killPlane);
+	add(TSK_PEEPERS, &taskPeepers_define);
 	add(TSK_RAILS, &defineTask_rails);
 	add(TSK_RIFLE_SHOT, &taskRifleShot_define);
 	add(TSK_RIFLE_SHOT_OCT, &taskRifleShot_defineOct);

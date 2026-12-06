@@ -34,7 +34,7 @@ static char step(gamestate *gs, void *_data) {
 			if (mg > data->radius || !mg) continue;
 			range(i, 3) blastee->vel[i] += d[i]*data->launch/mg;
 			player_hit(gs, gs->clock+1, blastee, data->dmg);
-		} else if ((m->type & (T_MASK+FLAG_NADE)) == T_PROJ+FLAG_NADE) {
+		} else if ((m->type & (T_MASK+ST_MASK)) == T_PROJ+ST_P_NADE) {
 			taskGrenade *nade = (taskGrenade*)m;
 			nade->dying |= 128;
 			// Some very similar logic here about launching things...

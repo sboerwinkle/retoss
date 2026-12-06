@@ -13,18 +13,25 @@ struct mover; // "box" and "gamestate" reference each other's types
 #define GRAVITY 30
 #define PLAYER_SHAPE_RADIUS 800
 #define TRAIL_LIFETIME 45
-#define NUM_TEXS 13
-#define TEX_SNAKE 12
+#define NUM_TEXS 14
 #define TEX_TEAM_SHIRT 10
+#define TEX_SNAKE 12
+#define TEX_PEEP 13
 
+#define T_MASK (15*16)
 // 16 unused?
 #define T_PLAYER 32
 #define T_PROJ 64
-#define T_MASK (15*16)
+
+// Heirarchy of types is a mess right now.
+// Presumably as more things get added, what I need will become
+// more clear.
+#define ST_MASK 15
+// Subtypes for T_PROJ
+#define ST_P_NADE 1
+#define ST_P_ROCKET 2
+
 #define FLAG_INTERACT (1<<8)
-// Probably there will be more things that behave "like grenades"
-// in some sense eventually, but for now give them their own flag.
-#define FLAG_NADE (1<<9)
 
 struct mover { // This is kind of just a grouping of fields; we use it for e.g. rendering
 	int64_t pos[3];

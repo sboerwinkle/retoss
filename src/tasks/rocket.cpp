@@ -90,15 +90,14 @@ static char step(gamestate *gs, void *_data) {
 		int32_t type = other->type & T_MASK;
 		int32_t time;
 		if (type == T_PROJ) {
-			// Need to figure out where the radius comes from -
-			// mover should probably have either a radius or the box ptr.
-			// For now this is just rockets and grenades, and grenades happen later,
-			// so we can assume it's another rocket.
-			char hit = collide_sphere(data->m.oldPos, data->m.pos, RADIUS*2, other, &time);
-			if (hit && time < bestTime) {
-				best = other;
-				bestTime = time;
-				memcpy(bestVec, other->pos, sizeof(bestVec));
+			// Todo interact with more kinds of things, not just rockets
+			if ((other->type & ST_MASK) == ST_P_ROCKET) {
+				char hit = collide_sphere(data->m.oldPos, data->m.pos, RADIUS*2, other, &time);
+				if (hit && time < bestTime) {
+					best = other;
+					bestTime = time;
+					memcpy(bestVec, other->pos, sizeof(bestVec));
+				}
 			}
 			continue;
 		}
@@ -193,7 +192,7 @@ static char trans(gamestate *gs, void **ptr) {
 			puts("Rocket velbox not live, was it initialized improperly?");
 		}
 	}
-	transMover(&data->m, T_PROJ);
+	transMover(&data->m, T_PROJ+ST_P_ROCKET);
 	transOffset(data->vel);
 	transOffset(data->accel);
 	trans8(&data->dead);
@@ -252,7 +251,7 @@ void taskRocket_create(gamestate *gs, offset p1, offset vel, unitvec dir, box *p
 	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
 	memset(data->m.rot, 0, sizeof(data->m.rot));
 
-	data->m.type = T_PROJ;
+	data->m.type = T_PROJ+ST_P_ROCKET;
 	data->dead = 0;
 	data->live = 1;
 	// 10s of flight time
