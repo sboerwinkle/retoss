@@ -21,6 +21,7 @@ enum {
 	TOOL_RIFLE,
 	TOOL_RL,
 	TOOL_BADGER,
+	TOOL_PEEP_ANCHOR,
 };
 
 extern toolDefn* toolLookup(int id);

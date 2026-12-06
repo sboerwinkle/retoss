@@ -153,6 +153,7 @@ static char trans(gamestate *gs, void **ptr) {
 		taskPeeper *peep = &data->l[i];
 		transMover(peep, T_PROJ);
 		transOffset(peep->vel);
+		trans8(&peep->team);
 	}
 
 	return 0;
@@ -214,7 +215,7 @@ void taskPeepers_draw(void *_data, int32_t now) {
 	resetAfterBillboards();
 }
 
-void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent) {
+void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent, char team) {
 	void **tmp = singletonTaskEnd(gs, TSK_PEEPERS);
 	taskPeeperData *tsk;
 	if (*tmp == NULL) {
@@ -242,7 +243,8 @@ void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent) {
 	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
 	memset(peep->rot, 0, sizeof(iquat));
 
-	peep->type = T_PROJ; // TODO T_PROJ safety check
+	peep->type = T_PROJ;
+	peep->team = team;
 
 	// a dead box with the right parent
 	peep->b = velbox_alloc();

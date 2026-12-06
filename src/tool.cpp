@@ -7,6 +7,7 @@
 #include "tool.h"
 
 #include "tools/badger.h"
+#include "tools/peep_anchor.h"
 #include "tools/rifle.h"
 #include "tools/rl.h"
 
@@ -61,6 +62,7 @@ void tool_init() {
 	toolDefns.init();
 
 	add(TOOL_BADGER, &toolBadger_define);
+	add(TOOL_PEEP_ANCHOR, &toolPeepAnchor_define);
 	add(TOOL_RIFLE, &toolRifle_define);
 	add(TOOL_RL, &toolRl_define);
 }

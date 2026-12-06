@@ -58,13 +58,16 @@
 	- Grid of emitters with varying speeds along bottom
 	- Blocks destroyed at top
 	- Spawn point adjustment task to keep things grounded
-- fix "rocket_clip" save...
+- Add "draw" to task def'n
+- fix "rocket_clip" save... ('wip on peepers' commit)
 - Give players a full-fledged `solid`, clean up grenade/rocket impact code
 	- Probably move `rot`/`oldRot` to solid with this
 - Get rid of `selection`
 - DIV macro for (x+FIXP/2)>>FIXP_BITS
 	Start w/ "slow" iquat math, verify no negative impact
 	Maybe add more places?
+- Centralize common tool UI logic
+- player look vec helper method
 . Tweak to vertical jumps
 . Fix unexpectedly jumpable surfaces in `/lv_bldgs` (bad/lazy quaternion math?)
 - `examples/` template for just adding solids to an active level

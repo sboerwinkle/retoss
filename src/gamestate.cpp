@@ -10,6 +10,7 @@
 #include "player.h"
 
 #include "tools/badger.h"
+#include "tools/peep_anchor.h"
 #include "tools/rifle.h"
 #include "tools/rl.h"
 
@@ -62,6 +63,8 @@ void rekitPlayer(player *_p) {
 		toolBadger_create(&p.tool);
 	} else if (p.loadout == 1) {
 		toolRl_create(&p.tool);
+	} else if (p.loadout == 3) {
+		toolPeepAnchor_create(&p.tool);
 	} else if (p.loadout == 4) {
 		toolRifle_create(&p.tool, 1);
 	} else {
