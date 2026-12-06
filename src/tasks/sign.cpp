@@ -7,6 +7,7 @@
 #include "../bctx.h"
 #include "../main.h"
 #include "../gamestate.h"
+#include "../graphics.h"
 #include "../serialize.h"
 #include "../task.h"
 
@@ -79,6 +80,10 @@ static void destroy(void *_data) {
 	delete s;
 }
 
+static void draw(void *_data, int32_t now) {
+	drawSolid((signSolid*)_data);
+}
+
 void taskSign_create(buildCtx *b, char const *msg, int64_t r, int32_t shape, int32_t tex) {
 	signSolid *s = new signSolid;
 	addTaskStart(b->gs, TSK_SIGN, s);
@@ -111,4 +116,5 @@ void taskSign_define(taskDefn *d) {
 	d->trans = &trans;
 	d->copy = &copy;
 	d->destroy = &destroy;
+	d->draw = &draw;
 }

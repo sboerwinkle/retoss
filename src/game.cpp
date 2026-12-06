@@ -1481,12 +1481,6 @@ static void drawCrosshair(gamestate *gs, player *self) {
 	}
 }
 
-static void drawSolid(solid *s) {
-	// `s->tex & 31` is validated in gamestate.cpp
-	// Todo: This is weird and old, can just use (and validate) the whole int
-	drawCube(&s->m, s->dimens, s->tex & 31, 0, 1.0f);
-}
-
 static char orientLe(floatvec_t const &a, floatvec_t const &b) {
 	return a.items[1] >= b.items[1];
 }
@@ -1525,22 +1519,11 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 			drawSolid(&ci->solids[j]);
 		}
 	}
-	// Todo Should maybe make a render fn part of the task
-	//      so I can just call them here instead of having
-	//      a dispatch table or whatever. But there's also
-	//      3D vs 2D rendering to consider, idk yet.
+	// This just handles 3D rendering that tasks need.
+	// Tasks that render UI components happen later.
 	for (taskInstance *t = gs->tasks.next; t != &gs->tasks; t = t->next) {
-		if (t->defn->id == TSK_DYNAMICS || t->defn->id == TSK_SIGN) {
-			// TODO I'm being lazy and goofy here
-			drawSolid((solid*)t->data);
-		} else if (t->defn->id == TSK_BLAST) {
-			tskBlast_draw(t->data, now);
-		} else if (t->defn->id == TSK_GRENADES) {
-			taskGrenades_draw(t->data, now);
-		} else if (t->defn->id == TSK_PEEPERS) {
-			taskPeepers_draw(t->data, now);
-		} else if (t->defn->id == TSK_ROCKET) {
-			taskRocket_draw(t->data);
+		if (t->defn->draw) {
+			(*t->defn->draw)(t->data, now);
 		}
 	}
 

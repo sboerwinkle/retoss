@@ -172,7 +172,7 @@ void tskBlast_later(tskBlastData *data) {
 //      some global flag so we can check if we're the
 //      doing the step just before rendering, and only do
 //      it then.
-void tskBlast_draw(void *data, int32_t now) {
+static void draw(void *data, int32_t now) {
 	tskBlastBits *bb = ((tskBlastData*)data)->bb;
 
 	int32_t t1 = now - bb->time;
@@ -202,4 +202,5 @@ void defineTask_blast(taskDefn *d) {
 	d->trans = &trans;
 	d->copy = &copy;
 	d->destroy = &destroy;
+	d->draw = &draw;
 }

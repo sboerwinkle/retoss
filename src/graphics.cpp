@@ -737,6 +737,12 @@ void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
 	glDrawArrays(GL_TRIANGLES, vertexIndex, 36);
 }
 
+void drawSolid(solid *s) {
+	// `s->tex & 31` is validated in gamestate.cpp
+	// Todo: This is weird and old, can just use (and validate) the whole int
+	drawCube(&s->m, s->dimens, s->tex & 31, 0, 1.0f);
+}
+
 // Assumes `facing` is normalized
 static void coordSystemFromFacing(float vx[3], float vy[3], float facing[3]) {
 	float m = sqrtf(facing[0]*facing[0] + facing[1]*facing[1]);

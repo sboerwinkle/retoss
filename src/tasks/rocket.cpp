@@ -227,7 +227,7 @@ static void destroy(void *_data) {
 	free(data);
 }
 
-void taskRocket_draw(void *_data) {
+static void draw(void *_data, int32_t now) {
 	taskRocket *data = (taskRocket*)_data;
 	// TODO Should pulse / waver
 	int64_t r = RADIUS;
@@ -269,4 +269,5 @@ void taskRocket_define(taskDefn *d) {
 	d->trans = &trans;
 	d->copy = &copy;
 	d->destroy = &destroy;
+	d->draw = &draw;
 }

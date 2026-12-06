@@ -202,7 +202,7 @@ void taskPeepers_clear2(void *_data) {
 	l.num = 0;
 }
 
-void taskPeepers_draw(void *_data, int32_t now) {
+static void draw(void *_data, int32_t now) {
 	taskPeeperData *data = (taskPeeperData*)_data;
 	int64_t r = RADIUS;
 	range(i, data->l.num) {
@@ -273,4 +273,5 @@ void taskPeepers_define(taskDefn *d) {
 	d->trans = &trans;
 	d->copy = &copy;
 	d->destroy = &destroy;
+	d->draw = &draw;
 }

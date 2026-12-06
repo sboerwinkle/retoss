@@ -8,6 +8,7 @@ struct taskDefn {
 	char (*trans)(gamestate *gs, void **data);
 	void (*copy)(void **to, void *from);
 	void (*destroy)(void *data);
+	void (*draw)(void *data, int32_t now);
 };
 
 #define taskInstFromData(x) ((taskInstance*)((char*)(x) - offsetof(taskInstance, data)))

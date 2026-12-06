@@ -32,6 +32,7 @@ extern void resetAfterBillboards();
 extern void setupFrame(player const *p, gamestate *gs, lookConfig *lookCfg);
 extern void tint(float r, float g, float b, float a);
 extern void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha);
+extern void drawSolid(solid *s);
 
 extern void selectPaneSprite(int tex, float x, float y, float w, int64_t r);
 extern void drawBillboard(offset p1, offset p2, int tex, float x, float y, float w, int64_t r);

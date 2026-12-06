@@ -58,7 +58,7 @@
 	- Grid of emitters with varying speeds along bottom
 	- Blocks destroyed at top
 	- Spawn point adjustment task to keep things grounded
-- Add "draw" to task def'n
+. Add "draw" to task def'n
 - fix "rocket_clip" save... ('wip on peepers' commit)
 - Give players a full-fledged `solid`, clean up grenade/rocket impact code
 	- Probably move `rot`/`oldRot` to solid with this

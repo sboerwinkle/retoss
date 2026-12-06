@@ -39,6 +39,11 @@ taskDefn* taskLookup(int id) {
 static void add(int id, void (*f)(taskDefn*)) {
 	taskDefn &defn = taskDefns.add();
 	defn.id = id;
+
+	// This handler defaults to NULL;
+	// the others are expected to all be populated with valid methods.
+	defn.draw = NULL;
+
 	(*f)(&defn);
 }
 

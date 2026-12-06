@@ -5,6 +5,7 @@
 #include "../gamestate.h"
 #include "../bctx.h"
 #include "../collision.h"
+#include "../graphics.h"
 #include "../task.h"
 #include "../serialize.h"
 
@@ -290,6 +291,11 @@ static void destroy(void *_data) {
 	free(data);
 }
 
+static void draw(void *_data, int32_t now) {
+	tskDynamicsData *data = (tskDynamicsData*)_data;
+	drawSolid(&data->s);
+}
+
 void tskDynamics_create(gamestate *gs, buildCtx *c, offset const vel, iquat const rvel) {
 	tskDynamicsData *data = (tskDynamicsData*)malloc(sizeof(tskDynamicsData));
 	addTaskEnd(gs, TSK_DYNAMICS, data);
@@ -320,4 +326,5 @@ void defineTask_dynamics(taskDefn *d) {
 	d->trans = &trans;
 	d->copy = &copy;
 	d->destroy = &destroy;
+	d->draw = &draw;
 }
