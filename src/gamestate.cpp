@@ -22,7 +22,9 @@ void resetPlayer(gamestate *gs, int ix) {
 		.pos = {0,0,0},
 		.oldPos = {-1,-1,-1},
 		.rot = {FIXP,0,0,0},
-		.oldRot = {0,0,0,0},
+		// This can happen after player input runs,
+		// so we're responsible for a sane `oldRot`.
+		.oldRot = {FIXP,0,0,0},
 		.type = T_PLAYER,
 		.b = NULL,
 	};
@@ -581,6 +583,13 @@ void transMover(mover *m, int32_t typeFlags) {
 	if (seriz_reading) {
 		m->type = typeFlags;
 	}
+#ifndef NODEBUG
+	else {
+		if (m->type != typeFlags) {
+			printf("typeFlags should be %X, but is %X\n", typeFlags, m->type);
+		}
+	}
+#endif
 	transBlock(m->pos, sizeof(m->pos));
 	transBlock(m->rot, sizeof(m->rot));
 	transWeakRef(&m->b, &boxSerizPtrs);
@@ -755,7 +764,9 @@ static void transPlayer(player *p) {
 	trans8(&p->hitsCooldown);
 	trans8(&p->hitsCount);
 	trans8(&p->maxHits);
-	range(i, 4) trans32(&p->m.rot[i]);
+	transIquat(p->m.rot);
+	// (de)seriz happens after player inputs, so we must be explicit about oldRot
+	transIquat(p->m.oldRot);
 	transWeakRef(&p->m.b, &boxSerizPtrs);
 	if (seriz_reading) tool_destroy(p->tool);
 	tool_trans(&p->tool);
@@ -775,7 +786,6 @@ static void transPlayer(player *p) {
 	if (seriz_reading) {
 		if (p->m.b) p->m.b->data = &p->m;
 		range(i, 3) p->m.oldPos[i] = -1;
-		range(i, 4) p->m.oldRot[i] = 0;
 	}
 }
 
