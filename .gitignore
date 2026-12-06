@@ -8,6 +8,12 @@ game.exe
 data/
 !data/.placeholder
 
+# Windows build stuff I'm not committing
+/win_bins/
+/win_libs/
+/win_includes/
+/retoss_windows.zip
+
 # VIM files
 *.swp
 
@@ -17,6 +23,8 @@ data/
 *.aup3
 *_orig.mp3
 
+# Used by editor
+/src/dl_tmp
 # Weird folder where I keep wip editor stuff locally
 # maybe improve this
 src/wip

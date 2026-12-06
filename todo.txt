@@ -1,5 +1,5 @@
 - Enemies
-	- Enemies in-game and rendered
+	. Enemies in-game and rendered
 	- Can be killed
 	- Bounce off surfaces, brownian motion
 	- Damage + launch on contact
@@ -18,7 +18,7 @@
 		red iris, should pulse and/or waver some
 	- Alert enemies accelerate towards you
 		Aim math!
-		Moved this to aim_math.txt, which I'm not going to check in.
+		Moved this to notes/aim_math.txt, which I'm not going to check in.
 		It was really bad, basically I'm going to have to take a shortcut
 			and estimate time to collision based on just the relative velocity towards/away,
 			and then aim to hit the expected impact point
