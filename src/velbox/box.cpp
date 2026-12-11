@@ -37,18 +37,17 @@ static char intersects(box *o, box *n, TIME now) {
 	TIME t2 = n->end - now;
 	INT r = o->r + n->r;
 	range(d, DIMS) {
-		INT vel = o->vel[d] - n->vel[d];
-		// Removed a check here about very large relative velocities.
-		// I could probably add it back, but I don't want to for now.
-		// It would just assume it signified a collision on this axis and continue.
-
 		INT d1 = o->pos[d] + o->vel[d] * t_o - n->pos[d] - n->vel[d] * t_n;
-		INT d2 = d1 + vel * t2;
+		INT sgn = d1>>(INTBITS-1);
+		INT a = d1 ^ sgn; // (+) case: d1. (-) case: |d1|-1.
 
-		// Outside before, and outside after, and...
-		//   The measurement of "distance between" doesn't cross 0
-		//   (in which case it would be disrupted by a shift of INT_MIN)
-		if (abs(d1) >= r && abs(d2) >= r && (d2-d1 > 0) == (d2-MIN > d1-MIN)) return 0;
+		INT limit = a-r;
+		INT v = ((n->vel[d] - o->vel[d])*t2)^sgn;
+		// For the first comparison, `sgn` might make it harder to pass; that's fine.
+		// For the second comparison, the `sgn` offsets should cancel.
+		// This does assume that moving away from something means you won't intersect it,
+		// but that only fails at extremely high displacements and radii.
+		if (a >= r && v <= limit) return 0;
 	}
 	return 1;
 }
@@ -62,21 +61,14 @@ static char intersects_query(box *o, box *n) {
 	INT r = o->r + n->r;
 	// TODO Do I force this loop to unroll?? Probably not, but why isn't the compiler choosing to?
 	range(d, DIMS) {
-		INT vel = o->vel[d] - n->vel[d];
-		// Removed a check here about very large relative velocities.
-		// I could probably add it back, but I don't want to for now.
-		// It would just assume it signified a collision on this axis and continue.
-
 		INT d1 = o->pos[d] + o->vel[d] * t_o - n->pos[d];
-		INT d2 = d1 + vel;
+		INT sgn = d1>>(INTBITS-1);
+		INT a = d1 ^ sgn; // (+) case: d1. (-) case: |d1|-1.
 
-		// Outside before, and outside after, and...
-		//   The measurement of "distance between" doesn't cross 0
-		//   (in which case it would be disrupted by a shift of INT_MIN)
-		// TODO: I had some thought about XORing with (d1>>63),
-		//       which might let me do some stuff faster at the cost of being off
-		//       by one unit at most?? Which I'm okay with if it's faster.
-		if (abs(d1) >= r && abs(d2) >= r && (d2-d1 > 0) == (d2-MIN > d1-MIN)) return 0;
+		INT limit = a-r;
+		INT v = (n->vel[d] - o->vel[d])^sgn;
+
+		if (a >= r && v <= limit) return 0;
 	}
 	return 1;
 }

@@ -26,6 +26,10 @@
 #define INT int64_t
 #endif
 
+#ifndef INTBITS
+#define INTBITS 64
+#endif
+
 #ifndef MAX
 #define MAX INT64_MAX
 #endif
@@ -62,6 +66,7 @@
 
 // These defaults puts us at a orbit time of around 5 seconds before
 // math potentially starts breaking down. That's not so bad.
+// (p.s.: I have no idea how I derived this number or if it still holds)
 
 extern TIME vb_now;
 
