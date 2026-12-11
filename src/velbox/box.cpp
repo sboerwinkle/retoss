@@ -875,6 +875,27 @@ static void transBox(box *b) {
 	}
 }
 
+void printBox(box *b, int indent) {
+	for (int i = 0; i < indent; i++) putchar(' ');
+	int64_t p[3];
+	range(i, 3) p[i] = b->pos[i]+b->vel[i]*(vb_now-b->start);
+	printf("%lX (%ld,%ld,%ld)<%ld,%ld,%ld>(%ld)[%d,%d] {\n",
+		(long int)b / sizeof(box),
+		p[0],p[1],p[2],
+		b->vel[0],b->vel[1],b->vel[2],
+		b->r,
+		b->start-vb_now, b->end-vb_now
+	);
+	for (int i = 0; i < indent+1; i++) putchar(' ');
+	range(i, b->intersects.num) printf("%lX,", (long int)b->intersects[i].b / sizeof(box));
+	putchar('\n');
+	for (int i = 0; i < indent; i++) putchar(' ');
+	puts("} {");
+	range(i, b->kids.num) printBox(b->kids[i], indent+1);
+	for (int i = 0; i < indent; i++) putchar(' ');
+	puts("}");
+}
+
 static void transBoxIntersects(box *b) {
 	transItemCount(&b->intersects);
 	rangeconst(i, b->intersects.num) {

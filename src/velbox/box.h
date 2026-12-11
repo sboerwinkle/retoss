@@ -118,5 +118,7 @@ extern void velbox_freeRoot(box *r);
 extern box *velbox_dup(box *r);
 extern void velbox_trans(box *r);
 
+extern void printBox(box *b, int indent);
+
 extern void velbox_init();
 extern void velbox_destroy();
