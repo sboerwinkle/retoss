@@ -164,7 +164,9 @@ void jsonValue::destroy() {
 		case J_NUM:
 			free(d.str);
 			break;
-		// J_BOL / J_NUL do not need any special `destroy()` logic
+		default:
+			;
+			// J_BOL / J_NUL do not need any special `destroy()` logic
 	}
 }
 
