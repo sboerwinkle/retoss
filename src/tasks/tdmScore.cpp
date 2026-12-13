@@ -260,9 +260,9 @@ static void spawn(gamestate *gs, int i, tskTdmData *data, int32_t spawnPts) {
 	u8 spawn;
 	// Take either first 8 bits, or next 8 bits, from `spawnPts`
 	spawn = 0xFF & (spawnPts >> (team*8));
-	memcpy(p->m.pos, data->spawns[spawn].o, sizeof(offset));
+	memcpy(p->pos, data->spawns[spawn].o, sizeof(offset));
 	// IDK if we technically need this as well, seems reasonable
-	memcpy(p->m.oldPos, data->spawns[spawn].o, sizeof(offset));
+	memcpy(p->oldPos, data->spawns[spawn].o, sizeof(offset));
 }
 
 static void beginRound(gamestate *gs, tskTdmData *data) {

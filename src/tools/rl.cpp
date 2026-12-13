@@ -49,13 +49,13 @@ static void use(gamestate *gs, player *p, char input, toolInst *_data) {
 
 		// Todo: Surely we'll need this more often, right? Save it somewhere?
 		unitvec look;
-		iquat_apply(look, p->m.rot, ((unitvec const){0, FIXP, 0}));
+		iquat_apply(look, p->rot, ((unitvec const){0, FIXP, 0}));
 		offset vel;
-		range(i, 3) vel[i] = p->m.pos[i] - p->m.oldPos[i];
+		range(i, 3) vel[i] = p->pos[i] - p->oldPos[i];
 
 		p->shoot += 4;
 		u16 soundId = 0x0100 * (p - gs->players.items) + (p->shoot >> 2);
-		taskRocket_create(gs, p->m.oldPos, vel, look, p->prox, soundId);
+		taskRocket_create(gs, p->oldPos, vel, look, p->prox, soundId);
 	}
 }
 

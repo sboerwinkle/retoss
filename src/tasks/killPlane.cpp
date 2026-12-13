@@ -8,7 +8,7 @@ static char step(gamestate *gs, void *data) {
 	int64_t cutoff = *(int64_t*)data;
 	rangeconst(i, gs->players.num) {
 		player *p = &gs->players[i];
-		int64_t z = p->m.pos[2] - cutoff;
+		int64_t z = p->pos[2] - cutoff;
 		if (z < 0) killPlayer(p);
 	}
 	return 0;

@@ -32,12 +32,12 @@ static char playerPhysLe(mover* const &a, mover* const &b) {
 
 void playerUpdate(gamestate *gs, player *p) {
 	// We copy `rot`=>`oldRot` when player input happens.
-	memcpy(p->m.oldPos, p->m.pos, sizeof(p->m.pos));
+	memcpy(p->oldPos, p->pos, sizeof(p->pos));
 	if (!p->alive) {
 		int divisor = 64;
 		// TODO some way to go real slow (but I'm out of net inputs for now lol)
 		if (p->shoot & 1) divisor /= 4;
-		range(i, 3) p->m.pos[i] += p->inputs[i] / divisor;
+		range(i, 3) p->pos[i] += p->inputs[i] / divisor;
 
 		p->prox = gs->vb_root;
 		return;
@@ -46,28 +46,26 @@ void playerUpdate(gamestate *gs, player *p) {
 	p->vel[2] -= GRAVITY;
 
 	offset dest;
-	range(i, 3) dest[i] = p->m.pos[i] + p->vel[i];
+	range(i, 3) dest[i] = p->pos[i] + p->vel[i];
 
 	queryResults.num = 0;
-	p->prox = velbox_query(p->prox, p->m.pos, p->vel, 2000, &queryResults);
+	p->prox = velbox_query(p->prox, p->pos, p->vel, 2000, &queryResults);
 	unitvec forceDir;
 	offset contactVel;
 	int32_t time;
 	queryResults.qsort(playerPhysLe);
 	rangeconst(j, queryResults.num) {
-		// Todo: We are blindly assuming this mover is part of a solid.
-		//       It's a safe bet for now, since we only keep players in the
-		//       velbox space briefly (and not right now), but it's brittle.
-		solid *s = solidFromMover(queryResults[j]);
-		// todo: I think at this point `p->m.pos` and `p->m.oldPos` are the same vector?
+		// TODO: Add proper `m->type` check here
+		solid *s = (solid*) queryResults[j];
+		// todo: I think at this point `p->pos` and `p->oldPos` are the same vector?
 		//       If so, should change to `oldPos`, since that makes more sense in context.
-		int64_t dist = collide_check(p->m.pos, dest, PLAYER_SHAPE_RADIUS, s, forceDir, contactVel, &time);
+		int64_t dist = collide_check(p->pos, dest, PLAYER_SHAPE_RADIUS, s, forceDir, contactVel, &time);
 		if (!dist) continue;
 		range(i, 3) contactVel[i] += p->vel[i];
 		pl_phys_standard(gs, forceDir, contactVel, dist, dest, p);
 	}
 
-	memcpy(p->m.pos, dest, sizeof(dest));
+	memcpy(p->pos, dest, sizeof(dest));
 
 	// If we want interactables that bounce off players (weapons, maybe?),
 	// this will have to be moved to some separate task (like rifleShot is today).
@@ -110,25 +108,26 @@ void playerAddBox(gamestate *gs, player *_p) {
 
 	if (!p.alive) {
 		// Usually false
-		if (p.m.b) {
-			velbox_reclaimDead(p.m.b);
-			p.m.b = NULL;
+		if (p.b) {
+			velbox_reclaimDead(p.b);
+			p.b = NULL;
 		}
 		return;
 	}
 
 	// Usually true
-	if (p.m.b) {
-		velbox_reclaimDead(p.m.b);
+	if (p.b) {
+		velbox_reclaimDead(p.b);
 	}
 
-	box *b = p.m.b = velbox_alloc();
-	memcpy(b->pos, p.m.oldPos, sizeof(b->pos));
-	range(j, 3) b->vel[j] = p.m.pos[j] - p.m.oldPos[j];
-	// sqrt(3) < 1.75
+	box *b = p.b = velbox_alloc();
+	memcpy(b->pos, p.oldPos, sizeof(b->pos));
+	range(j, 3) b->vel[j] = p.pos[j] - p.oldPos[j];
+	// This does assume p.dimens[*] == PLAYER_SHAPE_RADIUS
+	// sqrt(3) < 1.75 == 7/4
 	b->r = PLAYER_SHAPE_RADIUS*7/4;
 	b->end = b->start + 1;
-	b->data = &p.m;
+	b->data = &p;
 	velbox_insert(p.prox, b);
 }
 
@@ -296,26 +295,26 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 static void doInteract(gamestate *gs, player *p) {
 	// Todo: Surely we'll need this more often, right? Save it somewhere?
 	unitvec look;
-	iquat_apply(look, p->m.rot, ((unitvec const){0, FIXP, 0}));
+	iquat_apply(look, p->rot, ((unitvec const){0, FIXP, 0}));
 
 	fraction const limit = {.numer = PLAYER_INTERACT_RANGE, .denom = FIXP};
 	// Todo: I think this may be a bit sloppy at the moment, since a box that's a suitable
 	//       parent for something that large will necessarily be bigger than we need.
 	//       Might be able to improve this with a small velbox tweak involving `minParentR`.
-	box *queryArea = velbox_findParent(p->prox, p->m.oldPos, p->vel, limit.numer);
-	bcast_start(queryArea, look, p->m.oldPos);
+	box *queryArea = velbox_findParent(p->prox, p->oldPos, p->vel, limit.numer);
+	bcast_start(queryArea, look, p->oldPos);
 	fraction time;
 	mover *result;
 	do {
-		result = bcast(&time, look, p->m.oldPos);
-	} while (result == &p->m || (result && (result->type & T_PROJ)));
+		result = bcast(&time, look, p->oldPos);
+	} while (result == p || (result && (result->type & T_PROJ)));
 	if (!result || limit.lt(time) || !(result->type & FLAG_INTERACT)) {
 		return;
 	}
 	p->interact = 0;
 
 	interactable *button = (interactable*)result;
-	(*button->info->action)(gs, button, &p->m);
+	(*button->info->action)(gs, button, p);
 }
 
 void pl_postStep(gamestate *gs, player *p) {

@@ -24,8 +24,6 @@ void buildCtx::reset(gamestate *gs2) {
 	}
 	transf.scale = 1000; // TODO make this a constant somewhere
 	transf.hasPosPending = 0;
-
-	selecting = 0;
 }
 
 void buildCtx::complete() {
@@ -159,18 +157,11 @@ void buildCtx::scale(int32_t scale) {
 	transf.scale = transf.scale*scale/1000;
 }
 
-void buildCtx::resel() {
-	while (gs->selection.num) {
-		rmSolid(gs, gs->selection[0]);
-	}
-	selecting = 1;
-}
-
 void buildCtx::populate(solid *s) {
 	finalizeTranslate();
-	memcpy(s->m.rot, transf.rot, sizeof(transf.rot));
-	memcpy(s->m.pos, transf.pos, sizeof(offset));
-	memcpy(s->m.oldPos, transf.pos, sizeof(offset));
+	memcpy(s->rot, transf.rot, sizeof(transf.rot));
+	memcpy(s->pos, transf.pos, sizeof(offset));
+	memcpy(s->oldPos, transf.pos, sizeof(offset));
 	if (solidCallback) (*solidCallback)(s);
 }
 
@@ -195,8 +186,6 @@ void buildCtx::_add(offset const dimens, int32_t tex) {
 	solid *s = dumbSolid(gs, prevBox, dimens, tex);
 	populate(s);
 	prevBox = staticPosition(gs, s, prevBox);
-
-	if (selecting) gs->selection.add(s);
 }
 
 constelInst* buildCtx::add(constel *c, int32_t duration) {
@@ -204,8 +193,8 @@ constelInst* buildCtx::add(constel *c, int32_t duration) {
 	constelInst *ci = mkConstelInst(c, duration);
 	memcpy(ci->m.oldPos, transf.pos, sizeof(offset));
 	memcpy(ci->m.pos, transf.pos, sizeof(offset));
-	memcpy(ci->m.oldRot, transf.rot, sizeof(iquat));
-	memcpy(ci->m.rot, transf.rot, sizeof(iquat));
+	memcpy(ci->oldRot, transf.rot, sizeof(iquat));
+	memcpy(ci->rot, transf.rot, sizeof(iquat));
 	addConstelInst(gs, ci);
 
 	if (solidCallback) {

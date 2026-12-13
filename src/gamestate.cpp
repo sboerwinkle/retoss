@@ -18,16 +18,22 @@ list<solid*> solidSerizPtrs;
 
 void resetPlayer(gamestate *gs, int ix) {
 	player &p = gs->players[ix];
-	p.m = {
-		.pos = {0,0,0},
-		.oldPos = {-1,-1,-1},
-		.rot = {FIXP,0,0,0},
+
+	range(i, 3) {
+		p.dimens[i] = PLAYER_SHAPE_RADIUS;
+		// `oldPos` should always be updated elsewhere before it is used,
+		// but we still initialize it to be safe.
+		p.pos[i] = p.oldPos[i] = 0;
 		// This can happen after player input runs,
 		// so we're responsible for a sane `oldRot`.
-		.oldRot = {FIXP,0,0,0},
-		.type = T_PLAYER,
-		.b = NULL,
-	};
+		p.rot[i+1] = p.oldRot[i+1] = 0;
+	}
+	p.rot[0] = p.oldRot[0] = FIXP;
+	p.type = T_PLAYER;
+	p.b = NULL;
+	// Unused
+	p.tex = 0;
+
 	range(i, 3) {
 		p.inputs[i] = 0;
 	}
@@ -121,24 +127,24 @@ void solidValidate(solid *s) {
 //      know what `r` should be.
 void solidPutVb(solid *s, box *guess, int duration) {
 	box *tmp = velbox_alloc();
-	s->m.b = tmp;
-	memcpy(tmp->pos, s->m.oldPos, sizeof(tmp->pos));
-	range(i, 3) tmp->vel[i] = s->m.pos[i] - s->m.oldPos[i];
+	s->b = tmp;
+	memcpy(tmp->pos, s->oldPos, sizeof(tmp->pos));
+	range(i, 3) tmp->vel[i] = s->pos[i] - s->oldPos[i];
 	tmp->r = magUpper(s->dimens);
 	tmp->end = tmp->start + duration;
-	tmp->data = &s->m;
+	tmp->data = s;
 	velbox_insert(guess, tmp);
 }
 
 static void solidUpdate(gamestate *gs, solid *s) {
-	memcpy(s->m.oldPos, s->m.pos, sizeof(s->m.pos));
+	memcpy(s->oldPos, s->pos, sizeof(s->pos));
 	// For stuff that doesn't spin, we could maybe just set this up after de-seriz and cloning.
-	memcpy(s->m.oldRot, s->m.rot, sizeof(s->m.rot));
+	memcpy(s->oldRot, s->rot, sizeof(s->rot));
 
 	// The only other thing we're doing is updating our velbox,
 	// so if it's still live we leave it alone.
-	if (vb_live(s->m.b)) return;
-	box *old = s->m.b;
+	if (vb_live(s->b)) return;
+	box *old = s->b;
 	box *p = old->parent;
 	velbox_reclaimDead(old);
 	solidPutVb(s, p, 15);
@@ -149,18 +155,18 @@ void cpSolid(solid *t, solid *s) {
 	// Not stictly necessary - dup'd states are never the canon state,
 	// but the idea is that we don't want to rely on oldPos until the
 	// thing in question has ticked this frame.
-	t->m.oldPos[0] = t->m.oldPos[1] = t->m.oldPos[2] = -1;
+	t->oldPos[0] = t->oldPos[1] = t->oldPos[2] = -1;
 	// I don't care enough to reset oldRot, but the same logic applies.
 
 	s->clone.ptr = t;
-	t->m.b = (box*)(s->m.b->clone.ptr);
-	t->m.b->data = &t->m;
+	t->b = (box*)(s->b->clone.ptr);
+	t->b->data = t;
 }
 
 solid* dumbSolid(gamestate *gs, box *b, offset const dimens, int32_t tex) {
 	solid *s = new solid();
 	gs->dumbSolids.add(s);
-	s->m.type = 0;
+	s->type = 0;
 	memcpy(s->dimens, dimens, sizeof(offset));
 	s->tex = tex;
 
@@ -173,17 +179,13 @@ box* staticPosition(gamestate *gs, solid *s, box *b) {
 	// The idea is to spread out which frame various solids need to refresh on.
 	// But I'm probably making that branch less predictable, is it worth it?
 	solidPutVb(s, b, gs->staticSolids.num % 15 + 1);
-	return s->m.b;
+	return s->b;
 }
 
-// Todo: I think I want to get rid of `selection` at some point, which would obsolete this.
 void rmSolid(gamestate *gs, solid *s) {
 	gs->staticSolids.stableRm(s);
 	gs->dumbSolids.stableRm(s);
-	// May not exist in selection, need to check first.
-	int ix;
-	if (-1 != (ix = gs->selection.find(s))) gs->selection.stableRmAt(ix);
-	velbox_remove(s->m.b);
+	velbox_remove(s->b);
 	delete s;
 }
 
@@ -191,8 +193,8 @@ static void constelMoveSolids(constelInst *_ci) {
 	constelInst &ci = *_ci;
 	constel &c = *ci.c;
 	imat rot1, rot2;
-	imatFromIquat(rot1, ci.m.oldRot);
-	imatFromIquat(rot2, ci.m.rot);
+	imatFromIquat(rot1, ci.oldRot);
+	imatFromIquat(rot2, ci.rot);
 	rangeconst(i, ci.solids.num) {
 		solid &s = ci.solids[i];
 		constelPt &cp = c.points[i];
@@ -201,12 +203,12 @@ static void constelMoveSolids(constelInst *_ci) {
 		imat_applySm(o1, rot1, cp.o); // TODO fix dumbass "Sm" naming
 		imat_applySm(o2, rot2, cp.o);
 		range(j, 3) {
-			s.m.oldPos[j] = ci.m.oldPos[j] + o1[j];
-			s.m.pos[j] = ci.m.pos[j] + o2[j];
+			s.oldPos[j] = ci.m.oldPos[j] + o1[j];
+			s.pos[j] = ci.m.pos[j] + o2[j];
 		}
 
-		iquat_mult(s.m.oldRot, cp.rot, ci.m.oldRot);
-		iquat_mult(s.m.rot   , cp.rot, ci.m.rot   );
+		iquat_mult(s.oldRot, cp.rot, ci.oldRot);
+		iquat_mult(s.rot   , cp.rot, ci.rot   );
 	}
 }
 
@@ -224,9 +226,9 @@ static void constelUpdate(gamestate *gs, constelInst *_ci) {
 	if (ci.solids.num) {
 		constelMoveSolids(&ci);
 
-		if (!vb_live(ci.solids[0].m.b)) {
+		if (!vb_live(ci.solids[0].b)) {
 			rangeconst(i, ci.solids.num) {
-				box *old = ci.solids[i].m.b;
+				box *old = ci.solids[i].b;
 				box *p = old->parent;
 				velbox_reclaimDead(old);
 				solidPutVb(&ci.solids[i], p, ci.duration);
@@ -240,7 +242,14 @@ static void cpConstelInst(constelInst *b, constelInst *a) {
 	b->c->incr();
 
 	b->m = a->m;
+	memcpy(b->rot, a->rot, sizeof(a->rot));
 	b->duration = a->duration;
+
+	// Todo: Compiler flag to remove all these operations so
+	//       that valgrind notices if stuff depends on these
+	//       before initialization?
+	// `oldRot` shouldn't be used until otherwise populated.
+	range(i, 4) b->oldRot[i] = -1;
 
 	b->solids.init(a->solids.num);
 	b->solids.num = a->solids.num;
@@ -279,7 +288,7 @@ void addConstelInst(gamestate *gs, constelInst *ci) {
 		solid &s = ci->solids[i];
 		memcpy(s.dimens, pt.dimens, sizeof(offset));
 		s.tex = pt.tex;
-		s.m.type = 0;
+		s.type = 0;
 		// Other stuff is initialized in `constelMoveSolids`, below.
 	}
 	constelMoveSolids(ci);
@@ -287,7 +296,7 @@ void addConstelInst(gamestate *gs, constelInst *ci) {
 	box *p = gs->vb_root;
 	rangeconst(i, ci->solids.num) {
 		solidPutVb(&ci->solids[i], p, ci->duration);
-		p = ci->solids[i].m.b->parent;
+		p = ci->solids[i].b->parent;
 	}
 
 	gs->constels.add(ci);
@@ -296,7 +305,7 @@ void addConstelInst(gamestate *gs, constelInst *ci) {
 void deleteConstelInst(constelInst *ci) {
 	ci->c->decr();
 	rangeconst(i, ci->solids.num) {
-		velbox_remove(ci->solids[i].m.b);
+		velbox_remove(ci->solids[i].b);
 	}
 	ci->solids.destroy();
 	free(ci);
@@ -441,7 +450,7 @@ void prepareGamestateForLoad(gamestate *gs, char strictness) {
 			rekitPlayer(&gs->players[i]);
 
 			if (strictness < 0) {
-				memcpy(gs->players[i].m.pos, tmp[i].m.pos, sizeof(offset));
+				memcpy(gs->players[i].pos, tmp[i].pos, sizeof(offset));
 				memcpy(gs->players[i].vel, tmp[i].vel, sizeof(offset));
 				gs->players[i].alive = tmp[i].alive;
 			}
@@ -456,11 +465,11 @@ void prepareGamestateForLoad(gamestate *gs, char strictness) {
 
 static void playerDupCleanup(player *p) {
 	p->prox = (box*)p->prox->clone.ptr;
-	if (p->m.b) {
-		p->m.b = (box*)p->m.b->clone.ptr;
-		p->m.b->data = &p->m;
+	if (p->b) {
+		p->b = (box*)p->b->clone.ptr;
+		p->b->data = p;
 	}
-	range(i, 3) p->m.oldPos[i] = -1;
+	range(i, 3) p->oldPos[i] = -1;
 	if (p->skin) p->skin->refs++;
 	// Feels like it shouldn't work, but it's fine
 	tool_copy(&p->tool, p->tool);
@@ -469,7 +478,7 @@ static void playerDupCleanup(player *p) {
 static void playerDestroy(player *p) {
 	if (p->skin) p->skin->decr();
 	tool_destroy(p->tool);
-	// Velbox heirarchy is gone by now, p->m.b is already dead
+	// Velbox heirarchy is gone by now, p->b is already dead
 }
 
 gamestate* dup(gamestate *orig) {
@@ -493,12 +502,6 @@ gamestate* dup(gamestate *orig) {
 	rangeconst(i, ret->constels.num) {
 		ret->constels[i] = (constelInst*)malloc(sizeof(constelInst));
 		cpConstelInst(ret->constels[i], orig->constels[i]);
-	}
-
-	ret->selection.init(orig->selection.num);
-	ret->selection.num = orig->selection.num;
-	rangeconst(i, ret->selection.num) {
-		ret->selection[i] = (solid*) orig->selection[i]->clone.ptr;
 	}
 
 	// Nothing special in the trail data, we can just copy it all
@@ -537,7 +540,6 @@ gamestate* dup(gamestate *orig) {
 
 void init(gamestate *gs) {
 	gs->players.init();
-	gs->selection.init();
 	gs->staticSolids.init();
 	gs->dumbSolids.init();
 	gs->trails.init();
@@ -569,7 +571,6 @@ void cleanup(gamestate *gs) {
 	}
 	gs->staticSolids.destroy();
 	gs->dumbSolids.destroy();
-	gs->selection.destroy();
 	rangeconst(i, gs->players.num) playerDestroy(&gs->players[i]);
 	gs->players.destroy();
 }
@@ -591,27 +592,30 @@ void transMover(mover *m, int32_t typeFlags) {
 	}
 #endif
 	transBlock(m->pos, sizeof(m->pos));
-	transBlock(m->rot, sizeof(m->rot));
 	transWeakRef(&m->b, &boxSerizPtrs);
 	if (seriz_reading) {
-		// Some fields that we want consistently initialized,
-		// but ideally nothing will need them before they are reset.
+		// Nobody should use this value before it is otherwise populated,
+		// so we don't serialize it.
 		memset(m->oldPos, 0, sizeof(m->oldPos));
-		memset(m->oldRot, 0, sizeof(m->oldRot));
 
 		// Box and Solid have ptrs to each other, but only one dir gets
 		// explicitly serialized. Other has to be handled by hand during de-seriz.
-		m->b->data = m;
+		if (m->b) m->b->data = m;
 	}
 
 }
 
 void transSolid(solid *s, int32_t typeFlags) {
 	transStrongRef(s, &solidSerizPtrs);
-	transMover(&s->m, typeFlags);
+	transMover(s, typeFlags);
 	transOffset(s->dimens);
+	transBlock(s->rot, sizeof(s->rot));
 	trans32(&s->tex);
 	if (seriz_reading) {
+		// Nobody should use this value before it is otherwise populated,
+		// so we don't serialize it.
+		memset(s->oldRot, 0, sizeof(s->oldRot));
+
 		// Sanity / malicious data check.
 		// Doing our own serialization means we're responsible for avoiding array access issues...
 		solidValidate(s);
@@ -641,8 +645,8 @@ static void transConstelInst(constelInst *ci) {
 	// which means we have to serialize it here. Could maybe improve this somehow?
 	range(i, 3) trans64(&ci->m.pos[i]);
 	range(i, 3) trans64(&ci->m.oldPos[i]);
-	range(i, 4) trans32(&ci->m.rot[i]);
-	range(i, 4) trans32(&ci->m.oldRot[i]);
+	range(i, 4) trans32(&ci->rot[i]);
+	range(i, 4) trans32(&ci->oldRot[i]);
 	trans32(&ci->duration);
 	if (seriz_reading) {
 		ci->solids.init();
@@ -751,7 +755,10 @@ static void transDyntexHolder(dyntex_holder *dh) {
 }
 
 static void transPlayer(player *p) {
-	range(i, 3) trans64(&p->m.pos[i]);
+	transSolid(p, T_PLAYER);
+	// (de)seriz happens after player inputs, so we must be explicit about oldRot
+	transIquat(p->oldRot);
+
 	range(i, 3) trans64(&p->vel[i]);
 	range(i, 3) trans32(&p->inputs[i]);
 	trans8(&p->jump);
@@ -764,10 +771,6 @@ static void transPlayer(player *p) {
 	trans8(&p->hitsCooldown);
 	trans8(&p->hitsCount);
 	trans8(&p->maxHits);
-	transIquat(p->m.rot);
-	// (de)seriz happens after player inputs, so we must be explicit about oldRot
-	transIquat(p->m.oldRot);
-	transWeakRef(&p->m.b, &boxSerizPtrs);
 	if (seriz_reading) tool_destroy(p->tool);
 	tool_trans(&p->tool);
 
@@ -782,11 +785,6 @@ static void transPlayer(player *p) {
 		write8(!!p->skin);
 	}
 	if (p->skin) transDyntexHolder(p->skin);
-
-	if (seriz_reading) {
-		if (p->m.b) p->m.b->data = &p->m;
-		range(i, 3) p->m.oldPos[i] = -1;
-	}
 }
 
 /* Unused
@@ -823,7 +821,6 @@ static void trans(gamestate *gs) {
 	velbox_trans(gs->vb_root);
 	transDumbSolids(gs);
 	transAllConstelInsts(gs);
-	// We don't bother with the selection for now
 	transTrails(gs);
 	transTasks(gs);
 	transStaticSolids(gs);

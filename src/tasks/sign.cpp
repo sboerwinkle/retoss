@@ -24,7 +24,7 @@ struct signSolid : interactable {
 
 static void action(gamestate *gs, interactable *s, mover *src) {
 	if (gs != rootState) return;
-	if (src != &gs->players[myPlayer].m) return;
+	if (src != &gs->players[myPlayer]) return;
 	puts(((signSolid*)s)->shared->msg);
 }
 
@@ -98,7 +98,7 @@ void taskSign_create(buildCtx *b, char const *msg, int64_t r, int32_t shape, int
 	// it's going to be common for everything that's a solid
 	// and passing it around here is a pain.
 	// Todo Also I'm not scaling `r` properly
-	s->m.type = FLAG_INTERACT;
+	s->type = FLAG_INTERACT;
 	s->dimens[0] = s->dimens[1] = s->dimens[2] = r;
 	if (shape > 0) {
 		s->dimens[2] /= 8;

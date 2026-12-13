@@ -36,9 +36,20 @@ struct mover; // "box" and "gamestate" reference each other's types
 struct mover { // This is kind of just a grouping of fields; we use it for e.g. rendering
 	int64_t pos[3];
 	int64_t oldPos[3];
-	iquat rot, oldRot;
 	int32_t type;
 	box *b;
+};
+
+struct solid : mover {
+	//int64_t vel[3];
+	offset dimens;
+	iquat rot, oldRot;
+	// Might move this somewhere else, since not everything with a rectangular shape needs an explicit texture
+	int32_t tex;
+
+	// Would like to get rid of this, not sure I can.
+	// Used b/c `staticSolids` and `dumbSolids` are different lists but have a lot of overlap.
+	clone_t clone;
 };
 
 // TODO collision.cpp for T_PROJ uses the box radius, maybe just do that??? IDK
@@ -60,9 +71,7 @@ struct dyntex_holder {
 	void decr();
 };
 
-#define playerFromMover(x) ((player*)((char*)(x) - offsetof(player, m)))
-struct player {
-	mover m;
+struct player : solid {
 	int64_t vel[3];
 	int32_t inputs[3];
 	// `jump` and `shoot` use the higher bits to count actions (jumps and shots),
@@ -74,17 +83,6 @@ struct player {
 	box *prox;
 	dyntex_holder *skin;
 	toolInst *tool;
-};
-
-#define solidFromMover(x) ((solid*)((char*)(x) - offsetof(solid, m)))
-struct solid {
-	mover m;
-	//int64_t vel[3];
-	offset dimens;
-	int32_t tex;
-
-	// Currently this is only being used for `gs->selection`.
-	clone_t clone;
 };
 
 struct interactable;
@@ -127,6 +125,7 @@ struct constel {
 struct constelInst {
 	constel *c;
 	mover m;
+	iquat rot, oldRot;
 	// box *prox; // Will need this once it's ever implicit.
 	int32_t duration;
 	list<solid> solids;
@@ -146,7 +145,6 @@ struct gamestate {
 	list<constelInst*> constels;
 	list<solid*> staticSolids;
 	list<solid*> dumbSolids;
-	list<solid*> selection;
 	list<trail> trails;
 	taskInstance tasks;
 	box *vb_root;

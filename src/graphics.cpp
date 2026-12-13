@@ -631,13 +631,13 @@ void setupFrame(player const *p, gamestate *gs, lookConfig *lookCfg) {
 	gfx_lookDir[1] = matWorldToCam[5];
 	gfx_lookDir[2] = matWorldToCam[9];
 
-	memcpy(gfx_camPos1, p->m.oldPos, sizeof(offset));
-	memcpy(gfx_camPos2, p->m.pos, sizeof(offset));
+	memcpy(gfx_camPos1, p->oldPos, sizeof(offset));
+	memcpy(gfx_camPos2, p->pos, sizeof(offset));
 	int64_t hovDist = p->alive ? lookCfg->hovDist : 0;
 
 	// This also populates `gfx_nearMovers`, so we call it even when we're dead.
 	// Could skip most of it in that case, but why bother.
-	gfx_camDist = calcCamDist(matWorldToCam, p->m.oldPos, p->m.pos, gs, lookCfg->fovInv, hovDist);
+	gfx_camDist = calcCamDist(matWorldToCam, p->oldPos, p->pos, gs, lookCfg->fovInv, hovDist);
 	// Previously I'd use `p1` and `p2` directly and just set
 	// `gfx_camDist` into `matWorldToCam[13]`. This was neat,
 	// but meant our calculations for how to draw trails were
@@ -674,7 +674,7 @@ void tint(float r, float g, float b, float a) {
 	glUniform4f(u_main_tint, _r, _g, _b, _a);
 }
 
-void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
+void drawCube(solid const *s, int tex, int mode, float alpha) {
 	if (mode & 32) {
 		mode &= ~32;
 	} else {
@@ -689,18 +689,18 @@ void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
 
 	// The rotation of the thing itself (used for lighting).
 	GLfloat rot_data[9], rot_data2[9];
-	mat3FromIquat(rot_data, m->oldRot);
-	mat3FromIquat(rot_data2, m->rot);
+	mat3FromIquat(rot_data, s->oldRot);
+	mat3FromIquat(rot_data2, s->rot);
 	range(i, 9) rot_data[i] += gfx_interpRatio*(rot_data2[i] - rot_data[i]);
 	glUniformMatrix3fv(u_main_rot, 1, GL_FALSE, rot_data);
 
 	// Add in scaling / translation...
-	range(i, 9) rot_data[i] *= dimens[i/3];
+	range(i, 9) rot_data[i] *= s->dimens[i/3];
 	float matWorld[16];
 	float translate[3];
 	range(i, 3) {
-		int64_t x1 = m->oldPos[i] - gfx_camPos1[i];
-		int64_t x2 = m->pos[i]    - gfx_camPos2[i];
+		int64_t x1 = s->oldPos[i] - gfx_camPos1[i];
+		int64_t x2 = s->pos[i]    - gfx_camPos2[i];
 		translate[i] = x1 + gfx_interpRatio*(x2-x1);
 	}
 	matEmbiggen(matWorld, rot_data, translate[0], translate[1], translate[2]);
@@ -716,13 +716,13 @@ void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
 	glUniform1f(u_main_transparency, alpha);
 
 	if (!mode) {
-		glUniform3f(u_main_skin_size, 1, (float)dimens[1]/dimens[0], (float)dimens[2]/dimens[0]);
-		glUniform1f(u_main_mottle_scale, dimens[0]/2'000.0);
+		glUniform3f(u_main_skin_size, 1, (float)s->dimens[1]/s->dimens[0], (float)s->dimens[2]/s->dimens[0]);
+		glUniform1f(u_main_mottle_scale, s->dimens[0]/2'000.0);
 	} else {
 		glUniform3f(u_main_skin_size, 1, 1, 1);
 		// The six-faced cube skin gets 42 pixels (out of 128) per side,
 		// so we have to account for that when figureing the mottle scale.
-		glUniform1f(u_main_mottle_scale, dimens[0]/2'000.0 * (128.0/42));
+		glUniform1f(u_main_mottle_scale, s->dimens[0]/2'000.0 * (128.0/42));
 	}
 
 	int32_t vertexIndex;
@@ -740,7 +740,7 @@ void drawCube(mover *m, offset const dimens, int tex, int mode, float alpha) {
 void drawSolid(solid *s) {
 	// `s->tex & 31` is validated in gamestate.cpp
 	// Todo: This is weird and old, can just use (and validate) the whole int
-	drawCube(&s->m, s->dimens, s->tex & 31, 0, 1.0f);
+	drawCube(s, s->tex & 31, 0, 1.0f);
 }
 
 // Assumes `facing` is normalized

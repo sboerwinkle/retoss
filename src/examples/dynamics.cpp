@@ -5,6 +5,9 @@
 #include "../dl_helpers.h"
 #include "../tasks/dynamics.h"
 
+// NOTE: This is an old example (e.g. `bctx.resel()` doesn't exist anymore).
+//       I'm keeping it for now b/c it's good starter code for if I go back
+//       to working on dynamics more.
 extern "C" void lvlUpd(gamestate *gs) {
 	bctx.resel();
 

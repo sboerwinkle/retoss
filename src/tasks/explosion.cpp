@@ -24,9 +24,9 @@ static char step(gamestate *gs, void *_data) {
 	rangeconst(iter, blastMovers.num) {
 		mover *m = blastMovers[iter];
 		if ((m->type & T_MASK) == T_PLAYER) {
-			player *blastee = playerFromMover(m);
+			player *blastee = (player*) m;
 			offset d;
-			range(i, 3) d[i] = blastee->m.pos[i] - data->p2[i];
+			range(i, 3) d[i] = blastee->pos[i] - data->p2[i];
 
 			// This should almost always be small enough to safely square,
 			// but for relativistic players maybe not.

@@ -133,22 +133,11 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 			// Don't collide with rockets or grenades
 			continue;
 		}
-		solid *s;
-		solid tmp;
-		if (!type) {
-			s = solidFromMover(other);
-		} else if (type == T_PLAYER) {
-			// TODO This is duplicated w/ rockets,
-			//      but should go away once we give
-			//      players a full-fledged solid.
-			tmp.m = *other;
-			tmp.dimens[0] = tmp.dimens[1] = tmp.dimens[2] = PLAYER_SHAPE_RADIUS;
-			// `tex`, `b`, and `clone` don't matter
-			s = &tmp;
-		} else {
+		if (type && type != T_PLAYER) {
 			printf("tasks/grenades: bad type 0x%X\n", type);
 			continue;
 		}
+		solid *s = (solid*) other;
 
 		int64_t dist = collide_check(nade->oldPos, dest, RADIUS, s, forceDir, contactVel, &time);
 		if (!dist) continue;
@@ -192,7 +181,7 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 		mover *other = toCheck[iter];
 		int32_t type = other->type & T_MASK;
 		if (type != T_PLAYER) continue;
-		if (playerFromMover(other)->team == nade->team) continue;
+		if (((player*)other)->team == nade->team) continue;
 		offset delta;
 		range(i, 3) delta[i] = nade->oldPos[i] - other->oldPos[i];
 		int64_t mg = mag(delta);
@@ -319,9 +308,6 @@ void taskGrenades_add(gamestate *gs, offset p1, offset vel, box *parent, u16 sou
 	}
 	memcpy(nade->pos, p1, sizeof(offset));
 	memcpy(nade->vel, vel, sizeof(offset));
-
-	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
-	memset(nade->rot, 0, sizeof(iquat));
 
 	nade->type = T_PROJ+ST_P_NADE;
 	nade->bounces = 2;

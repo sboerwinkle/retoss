@@ -737,7 +737,7 @@ void serializeInputs(char * dest) {
 void playerInputs(player *p, char const *data, int size) {
 	// This always runs for all players (regardless of network state)
 	// before the gamestate steps, so this guarantees `oldRot` is initialized.
-	memcpy(p->m.oldRot, p->m.rot, sizeof(p->m.rot));
+	memcpy(p->oldRot, p->rot, sizeof(p->rot));
 
 	// This can happen if:
 	// - Malicious client
@@ -747,14 +747,14 @@ void playerInputs(player *p, char const *data, int size) {
 		// Set inputs to zero
 		range(i, 3) p->inputs[i] = 0;
 		// Reset facing - a visual indicator I guess?
-		p->m.rot[0] = FIXP;
-		range(i, 3) p->m.rot[i+1] = 0;
+		p->rot[0] = FIXP;
+		range(i, 3) p->rot[i+1] = 0;
 		return;
 	}
 
 	int32_t *ptr = (int32_t*)(data);
 	range(i, 3) p->inputs[i] = ptr[i];
-	range(i, 4) p->m.rot[i] = ptr[3+i];
+	range(i, 4) p->rot[i] = ptr[3+i];
 }
 
 //// Text command stuff ////
@@ -1089,11 +1089,6 @@ char customLoopbackCommand(gamestate *gs, char const * str) {
 		dl_processFile(str+4, gs, myPlayer);
 		return 1;
 	}
-	if (isCmd(str, "/selall")) {
-		gs->selection.num = 0;
-		gs->selection.addAll(&gs->dumbSolids);
-		return 1;
-	}
 	if (isCmd(str, "/dlUpd")) {
 		int firstLoad = 0;
 		char const *arg = str+6;
@@ -1246,7 +1241,7 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 
 			player *p2 = &gs->players[i];
 			p2->team = team;
-			p2->m.pos[2] += PLAYER_SHAPE_RADIUS / 2;
+			p2->pos[2] += PLAYER_SHAPE_RADIUS / 2;
 			redoSkin(p2);
 		}
 	} else if (isCmd(str, "/lv_tdm1")) {
@@ -1327,8 +1322,8 @@ static void setSoundPosition(gamestate const *gs, player const *_p, int playerIx
 	player const &p2 = gs->players[playerIx];
 	offset &dest = sound_playerPositions[playerIx].o;
 	range(i, 3) {
-		int64_t d1 = p2.m.oldPos[i] - p.m.oldPos[i];
-		dest[i] = d1 + gfx_interpRatio * (p2.m.pos[i] - p.m.pos[i] - d1);
+		int64_t d1 = p2.oldPos[i] - p.oldPos[i];
+		dest[i] = d1 + gfx_interpRatio * (p2.pos[i] - p.pos[i] - d1);
 	}
 }
 
@@ -1358,8 +1353,7 @@ static void drawPlayer(player *p, float alpha) {
 		sprite = getTeamShirt(p->team);
 	}
 
-	offset const dimens = {PLAYER_SHAPE_RADIUS, PLAYER_SHAPE_RADIUS, PLAYER_SHAPE_RADIUS};
-	drawCube(&p->m, dimens, sprite, mode, alpha);
+	drawCube(p, sprite, mode, alpha);
 }
 
 static mover* castCam(gamestate *gs, player *self, offset p1, offset p2, unitvec dir, fraction *best) {
@@ -1379,7 +1373,7 @@ static mover* castCam(gamestate *gs, player *self, offset p1, offset p2, unitvec
 	mover *winner = NULL;
 	rangeconst(i, crosshairCandidates.num) {
 		mover *m = crosshairCandidates[i];
-		if (m == &self->m || (m->type & T_PROJ)) continue;
+		if (m == self || (m->type & T_PROJ)) continue;
 		if (raycast_interp(best, m, p1, p2, dir, gfx_interpRatio)) {
 			winner = m;
 		}
@@ -1394,8 +1388,8 @@ static mover* castInteract(player *self, unitvec dir, fraction *best) {
 	mover *winner = NULL;
 	rangeconst(i, gfx_nearMovers.num) {
 		mover *m = gfx_nearMovers[i];
-		if (m == &self->m || (m->type & T_PROJ)) continue;
-		if (raycast_interp(best, m, self->m.oldPos, self->m.pos, dir, gfx_interpRatio)) {
+		if (m == self || (m->type & T_PROJ)) continue;
+		if (raycast_interp(best, m, self->oldPos, self->pos, dir, gfx_interpRatio)) {
 			winner = m;
 		}
 	}
@@ -1434,7 +1428,7 @@ static void drawCrosshair(gamestate *gs, player *self) {
 
 		offset o;
 		range(i, 3) {
-			o[i] = p1[i] + camDir[i]*best.numer/best.denom - self->m.oldPos[i];
+			o[i] = p1[i] + camDir[i]*best.numer/best.denom - self->oldPos[i];
 		}
 		double d = sqrt((double)o[0]*o[0] + (double)o[1]*o[1] + (double)o[2]*o[2]) / FIXP;
 		if (!d) d = 1; // Don't care what happens here, just don't want a crash
@@ -1442,7 +1436,7 @@ static void drawCrosshair(gamestate *gs, player *self) {
 		range(i, 3) playerAimDir[i] = o[i]/d;
 		subject = castInteract(self, playerAimDir, &subjectDist);
 	} else if (look->aimType == AIM_LOW) {
-		subject = castCam(gs, self, self->m.oldPos, self->m.pos, camDir, &subjectDist);
+		subject = castCam(gs, self, self->oldPos, self->pos, camDir, &subjectDist);
 		if (subjectDist.numer*FIXP > PLAYER_INTERACT_RANGE*subjectDist.denom) {
 			// We found something to draw the crosshair on,
 			// but it's too far away to be interactable.
@@ -1538,7 +1532,7 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 	tint(0, 0, 0, 0); // Clear tint.
 
 	if (ctrlPressed && p->alive) {
-		drawJumpGuide(p->m.oldPos, yaw);
+		drawJumpGuide(p->oldPos, yaw);
 	}
 
 	rangeconst(i, gs->trails.num) {
@@ -1721,7 +1715,7 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 		drawText(msg, 1, displayAreaBounds[1]*2-8);
 	}
 
-	sound_frame(p->m.oldPos, p->m.pos, now, interpRatio, now - renderPhantomFrames);
+	sound_frame(p->oldPos, p->pos, now, interpRatio, now - renderPhantomFrames);
 }
 
 static void updateTiming(timing *t, long nanos) {

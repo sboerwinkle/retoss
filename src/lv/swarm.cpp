@@ -50,7 +50,7 @@ extern "C" void lv_swarm(gamestate *gs) {
 	bctx.finalizeTranslate();
 	if (var("respawn", 1)) {
 		rangeconst(i, gs->players.num) {
-			memcpy(gs->players[i].m.pos, bctx.transf.pos, sizeof(offset));
+			memcpy(gs->players[i].pos, bctx.transf.pos, sizeof(offset));
 			memcpy(gs->players[i].vel, (int64_t const[]){0,0,0}, sizeof(offset));
 		}
 	}

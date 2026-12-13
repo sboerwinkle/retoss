@@ -42,7 +42,7 @@ static char priorityHit(player *p, mover *hit) {
 	return (
 		hit
 		&& T_PLAYER == (hit->type & T_MASK)
-		&& playerFromMover(hit)->team != p->team
+		&& ((player*)hit)->team != p->team
 	);
 }
 
@@ -54,23 +54,23 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 	if (!shotRule) return;
 	// Todo: Surely we'll need this more often, right? Save it somewhere?
 	unitvec look;
-	iquat_apply(look, p->m.rot, ((unitvec const){0, FIXP, 0}));
+	iquat_apply(look, p->rot, ((unitvec const){0, FIXP, 0}));
 
 	// Todo: I think this may be a bit sloppy at the moment, since a box that's a suitable
 	//       parent for something that large will necessarily be bigger than we need.
 	//       Might be able to improve this with a small velbox tweak involving `minParentR`.
 	// Add player radius for octopus arms
-	box *queryArea = velbox_findParent(p->prox, p->m.oldPos, p->vel, RIFLE_RANGE + PLAYER_SHAPE_RADIUS);
+	box *queryArea = velbox_findParent(p->prox, p->oldPos, p->vel, RIFLE_RANGE + PLAYER_SHAPE_RADIUS);
 
-	int64_t *shotOrigin = p->m.oldPos;
+	int64_t *shotOrigin = p->oldPos;
 	fraction time;
-	mover *result = checkShot(queryArea, look, shotOrigin, &p->m, &time);
+	mover *result = checkShot(queryArea, look, shotOrigin, p, &time);
 
 	offset armOrigin;
 	if (octopus && !priorityHit(p, result)) {
 		offset armPositions[4];
-		iquat_apply64(armPositions[0], p->m.rot, ((offset const){PLAYER_SHAPE_RADIUS, 0, 0}));
-		iquat_apply64(armPositions[1], p->m.rot, ((offset const){0, 0, PLAYER_SHAPE_RADIUS}));
+		iquat_apply64(armPositions[0], p->rot, ((offset const){PLAYER_SHAPE_RADIUS, 0, 0}));
+		iquat_apply64(armPositions[1], p->rot, ((offset const){0, 0, PLAYER_SHAPE_RADIUS}));
 		range(i, 3) {
 			armPositions[2][i] = -armPositions[0][i];
 			armPositions[3][i] = -armPositions[1][i];
@@ -81,7 +81,7 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 		// Check each arm to see if they're better.
 		range(arm, 4) {
 			range(i, 3) armOrigin[i] = shotOrigin[i] + armPositions[arm][i];
-			armResult = checkShot(queryArea, look, armOrigin, &p->m, &armTime);
+			armResult = checkShot(queryArea, look, armOrigin, p, &armTime);
 			if (priorityHit(p, armResult)) {
 				result = armResult;
 				time = armTime;
@@ -94,7 +94,7 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 	if (result && shotRule != 1) {
 		int32_t type = result->type & T_MASK;
 		if (type == T_PLAYER) {
-			player *shootee = playerFromMover(result);
+			player *shootee = (player*) result;
 			player_hit(gs, gs->clock, shootee, 1);
 		} else {
 			uint32_t soundId =
@@ -108,17 +108,17 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 			addSound(gs->clock, impact, v, soundId, SND_TAP);
 			tskBlast_create(gs, impact, v, BLAST_RADIUS, 0, 10);
 
-			solid *s = solidFromMover(result);
+			solid *s = (solid*) result;
 			list<mover*> blastMovers;
 			blastMovers.init();
 			// Currently the blast radius is 3k units, need to write this down somewhere
-			velbox_query(s->m.b, impact, v, BLAST_RADIUS, &blastMovers);
+			velbox_query(s->b, impact, v, BLAST_RADIUS, &blastMovers);
 			rangeconst(iter, blastMovers.num) {
 				mover *m = blastMovers[iter];
 				if (!(m->type & T_PLAYER)) continue;
-				player *blastee = playerFromMover(m);
+				player *blastee = (player*) m;
 				offset d;
-				range(i, 3) d[i] = blastee->m.oldPos[i] - impact[i];
+				range(i, 3) d[i] = blastee->oldPos[i] - impact[i];
 				// This should almost always be small enough to safely square,
 				// but for relativistic players maybe not.
 				int64_t mg = mag(d);

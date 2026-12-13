@@ -23,37 +23,37 @@
 
 static void putVb(taskRocket *data, box *guess) {
 	box *tmp = velbox_alloc();
-	data->m.b = tmp;
-	memcpy(tmp->pos, data->m.oldPos, sizeof(tmp->pos));
+	data->b = tmp;
+	memcpy(tmp->pos, data->oldPos, sizeof(tmp->pos));
 	// Todo usually data->vel is correct, maybe
 	//      add special case for after impact to do more math?
 	//memcpy(tmp->vel, data->vel, sizeof(tmp->vel));
-	range(i, 3) tmp->vel[i] = data->m.pos[i] - data->m.oldPos[i];
+	range(i, 3) tmp->vel[i] = data->pos[i] - data->oldPos[i];
 	tmp->r = RADIUS;
 	tmp->end = tmp->start + 1;
-	tmp->data = &data->m;
+	tmp->data = data;
 	velbox_insert(guess, tmp);
 }
 
 static char step(gamestate *gs, void *_data) {
 	taskRocket *data = (taskRocket*)_data;
 
-	box *parent = data->m.b->parent;
+	box *parent = data->b->parent;
 	// For now these are 1-frame only boxes,
 	// so we know it's dead!
-	velbox_reclaimDead(data->m.b);
+	velbox_reclaimDead(data->b);
 
 	if (data->dead) {
 		// force/damage/sound happened at the end of last frame,
 		// smoke happens at the start of this one.
-		tskBlast_create(gs, data->m.pos, data->vel, 5000, 80, 160);
+		tskBlast_create(gs, data->pos, data->vel, 5000, 80, 160);
 		return 1;
 	}
 
 	// TODO We're never going to use `oldRot` or `rot`,
 	//      maybe they rightly belong to `solid`?
 	//      Players need them too; maybe players have a solid?
-	memcpy(data->m.oldPos, data->m.pos, sizeof(offset));
+	memcpy(data->oldPos, data->pos, sizeof(offset));
 
 	range(i, 3) {
 		data->vel[i] += data->accel[i];
@@ -66,10 +66,10 @@ static char step(gamestate *gs, void *_data) {
 		uint32_t soundId = SND_ID_ROCKET + data->soundId + ((data->ttl*0x4000)&0xF'0000);
 		uint32_t seed = gs->clock*17 + data->ttl/4;
 		int variant = splitmix32(&seed) % 3;
-		addSound(gs->clock, data->m.pos, data->vel, soundId, SND_WHOOSH_A + variant);
+		addSound(gs->clock, data->pos, data->vel, soundId, SND_WHOOSH_A + variant);
 	}
 	range(i, 3) {
-		data->m.pos[i] += data->vel[i];
+		data->pos[i] += data->vel[i];
 	}
 
 	// Todo: Can I do better than re-allocating every time? Is it worth it?
@@ -84,7 +84,7 @@ static char step(gamestate *gs, void *_data) {
 	// but it's always related to figuring out the rocket's explosion position.
 	offset bestVec;
 
-	parent = velbox_query(parent, data->m.oldPos, data->vel, RADIUS, &toCheck);
+	parent = velbox_query(parent, data->oldPos, data->vel, RADIUS, &toCheck);
 	rangeconst(iter, toCheck.num) {
 		mover *other = toCheck[iter];
 		int32_t type = other->type & T_MASK;
@@ -92,7 +92,7 @@ static char step(gamestate *gs, void *_data) {
 		if (type == T_PROJ) {
 			// Todo interact with more kinds of things, not just rockets
 			if ((other->type & ST_MASK) == ST_P_ROCKET) {
-				char hit = collide_sphere(data->m.oldPos, data->m.pos, RADIUS*2, other, &time);
+				char hit = collide_sphere(data->oldPos, data->pos, RADIUS*2, other, &time);
 				if (hit && time < bestTime) {
 					best = other;
 					bestTime = time;
@@ -101,23 +101,13 @@ static char step(gamestate *gs, void *_data) {
 			}
 			continue;
 		}
-		solid *s;
-		solid tmp;
-		if (!type) {
-			s = solidFromMover(other);
-		} else if (type == T_PLAYER) {
-			// TODO players should contain a full-fledged solid,
-			//      but making it on the fly works for now.
-			tmp.m = *other;
-			tmp.dimens[0] = tmp.dimens[1] = tmp.dimens[2] = PLAYER_SHAPE_RADIUS;
-			// `tex`, `b`, and `clone` don't matter
-			s = &tmp;
-		} else {
+		if (type && type != T_PLAYER) {
 			printf("tasks/rocket: bad type 0x%X\n", type);
 			continue;
 		}
+		solid *s = (solid*) other;
 
-		int64_t dist = collide_check(data->m.oldPos, data->m.pos, RADIUS, s, forceDir, contactVel, &time);
+		int64_t dist = collide_check(data->oldPos, data->pos, RADIUS, s, forceDir, contactVel, &time);
 		if (dist && time < bestTime) {
 			// contactVel has to be updated with our velocity,
 			// definitely the weirdest part of the `collide_check` behavior.
@@ -136,18 +126,18 @@ static char step(gamestate *gs, void *_data) {
 	if (best) {
 		int32_t type = T_MASK & best->type;
 		if (type == T_PROJ) {
-			memcpy(data->m.pos, bestVec, sizeof(bestVec));
-			taskRocket *other = rocketFromMover(best);
+			memcpy(data->pos, bestVec, sizeof(bestVec));
+			taskRocket *other = (taskRocket*) best;
 			other->live = 0;
 			// data->vel unchanged.
 		} else if (type == T_PLAYER) {
 			// Ignore the surface velocity of players,
 			// it'd be kinda funny if you could "flick"
 			// rockets but frankly it would mostly be weird
-			player *pl = playerFromMover(best);
+			player *pl = (player*) best;
 			range(i, 3) {
-				int64_t d = (pl->m.pos[i] - pl->m.oldPos[i]) - (data->m.pos[i] - data->m.oldPos[i]);
-				data->m.pos[i] += d * (FIXP-bestTime) / FIXP;
+				int64_t d = (pl->pos[i] - pl->oldPos[i]) - (data->pos[i] - data->oldPos[i]);
+				data->pos[i] += d * (FIXP-bestTime) / FIXP;
 			}
 			memcpy(data->vel, pl->vel, sizeof(data->vel));
 			// Direct hit does 1 extra damage
@@ -155,7 +145,7 @@ static char step(gamestate *gs, void *_data) {
 			player_hit(NULL, 0, pl, 1);
 		} else {
 			range(i, 3) {
-				data->m.pos[i] -= bestVec[i] * (FIXP-bestTime) / FIXP;
+				data->pos[i] -= bestVec[i] * (FIXP-bestTime) / FIXP;
 				data->vel[i] -= bestVec[i];
 			}
 		}
@@ -166,13 +156,13 @@ static char step(gamestate *gs, void *_data) {
 	if (!data->ttl) data->live = 0;
 
 	if (!data->live) {
-		taskExplosion_add(gs, data->m.oldPos, data->m.pos, BLAST_R, 800, 2, parent);
+		taskExplosion_add(gs, data->oldPos, data->pos, BLAST_R, 800, 2, parent);
 		// The low byte is for shot count, but it wraps at 64.
 		// This means the high 2 bits are free, and we use one here for this
 		// rocket's "explode" sound (as distinct from the "whoosh" sounds it
 		// usually makes)
 		uint32_t soundId = SND_ID_ROCKET + data->soundId + 0x80;
-		addSound(gs->clock+1, data->m.pos, data->vel, soundId, SND_POP);
+		addSound(gs->clock+1, data->pos, data->vel, soundId, SND_POP);
 		data->dead = 1;
 	}
 
@@ -187,12 +177,12 @@ static char trans(gamestate *gs, void **ptr) {
 	}
 	taskRocket *data = (taskRocket*)*ptr;
 
-	if (!seriz_reading && !vb_live(data->m.b)) {
+	if (!seriz_reading && !vb_live(data->b)) {
 		if (seriz_error()) {
 			puts("Rocket velbox not live, was it initialized improperly?");
 		}
 	}
-	transMover(&data->m, T_PROJ+ST_P_ROCKET);
+	transMover(data, T_PROJ+ST_P_ROCKET);
 	transOffset(data->vel);
 	transOffset(data->accel);
 	trans8(&data->dead);
@@ -208,13 +198,13 @@ static void copy(void **_to, void *_from) {
 	*_to = to;
 
 #ifndef NODEBUG
-	if (!vb_live(from->m.b)) {
+	if (!vb_live(from->b)) {
 		puts("Rocket velbox not live during copy!");
 	}
 #endif
 	*to = *from;
-	to->m.b = (box*)to->m.b->clone.ptr;
-	to->m.b->data = &to->m;
+	to->b = (box*)to->b->clone.ptr;
+	to->b->data = to;
 }
 
 static void destroy(void *_data) {
@@ -231,7 +221,7 @@ static void draw(void *_data, int32_t now) {
 	taskRocket *data = (taskRocket*)_data;
 	// TODO Should pulse / waver
 	int64_t r = RADIUS;
-	drawBillboard(data->m.oldPos, data->m.pos, 1, 42.0/64, 0, 6.0/64, r);
+	drawBillboard(data->oldPos, data->pos, 1, 42.0/64, 0, 6.0/64, r);
 
 	resetAfterBillboards();
 }
@@ -241,17 +231,14 @@ void taskRocket_create(gamestate *gs, offset p1, offset vel, unitvec dir, box *p
 	addTaskEnd(gs, TSK_ROCKET, data);
 
 	range(i, 3) {
-		data->m.oldPos[i] = -1;
+		data->oldPos[i] = -1;
 		// Arbitrarily use radius as starting offset here
-		data->m.pos[i] = p1[i] + RADIUS * dir[i] / FIXP;
+		data->pos[i] = p1[i] + RADIUS * dir[i] / FIXP;
 		data->vel[i] = vel[i] + 600 * dir[i] / FIXP;
 		data->accel[i] = 300 * dir[i] / FIXP;
 	}
 
-	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
-	memset(data->m.rot, 0, sizeof(data->m.rot));
-
-	data->m.type = T_PROJ+ST_P_ROCKET;
+	data->type = T_PROJ+ST_P_ROCKET;
 	data->dead = 0;
 	data->live = 1;
 	// 10s of flight time
@@ -260,8 +247,8 @@ void taskRocket_create(gamestate *gs, offset p1, offset vel, unitvec dir, box *p
 	data->soundId = soundId;
 
 	// a dead box with the right parent
-	data->m.b = velbox_alloc();
-	data->m.b->parent = parent;
+	data->b = velbox_alloc();
+	data->b->parent = parent;
 }
 
 void taskRocket_define(taskDefn *d) {

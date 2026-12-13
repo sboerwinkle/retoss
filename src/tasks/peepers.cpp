@@ -105,22 +105,11 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 			// Don't collide with rockets or grenades
 			continue;
 		}
-		solid *s;
-		solid tmp;
-		if (!type) {
-			s = solidFromMover(other);
-		} else if (type == T_PLAYER) {
-			// TODO This is duplicated w/ rockets (and grenades),
-			//      but should go away once we give
-			//      players a full-fledged solid.
-			tmp.m = *other;
-			tmp.dimens[0] = tmp.dimens[1] = tmp.dimens[2] = PLAYER_SHAPE_RADIUS;
-			// `tex`, `b`, and `clone` don't matter
-			s = &tmp;
-		} else {
+		if (type && type != T_PLAYER) {
 			printf("tasks/peepers: bad type 0x%X\n", type);
 			continue;
 		}
+		solid *s = (solid*) other;
 
 		int64_t dist = collide_check(peep->oldPos, dest, RADIUS, s, forceDir, contactVel, &time);
 		if (!dist) continue;
@@ -256,9 +245,6 @@ void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent, char tea
 	}
 	memcpy(peep->pos, p1, sizeof(offset));
 	memcpy(peep->vel, vel, sizeof(offset));
-
-	// Not really ever used, but prevents warnings from valgrind about `write()`ing uninitialized data
-	memset(peep->rot, 0, sizeof(iquat));
 
 	peep->type = T_PROJ;
 	peep->team = team;

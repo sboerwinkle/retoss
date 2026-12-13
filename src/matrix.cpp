@@ -222,7 +222,7 @@ void mat4FromQuat(float* M, quat rot){
 	M[15] = 1;
 }
 
-void mat3FromIquat(float *M, iquat rot) {
+void mat3FromIquat(float *M, iquat const rot) {
 	// All the operations on components of `rot`
 	// involve a `*2`, so we just include that in
 	// the calculation of our fixed-point divisor.

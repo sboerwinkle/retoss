@@ -24,7 +24,6 @@ struct buildCtx {
 	buildTransform transf;
 	gamestate *gs;
 	box *prevBox;
-	char selecting;
 	solidConsumer solidCallback;
 
 	void reset(gamestate *gs);
@@ -42,7 +41,6 @@ struct buildCtx {
 	void rot(int32_t const rotParams[3]);
 	void scale(int32_t scale);
 
-	void resel();
 	void populate(solid *s);
 	void add(int32_t shape, int32_t tex, int64_t size);
 	void add(offset const dimens, int32_t tex);

@@ -84,9 +84,9 @@ static void lookAtGp_test(solid *s) {
 	// Solid is newly created, so won't have `old` fields.
 	// We use those in `raycast` right now though,
 	// so populate them.
-	memcpy(s->m.oldRot, s->m.rot, sizeof(s->m.rot));
-	memcpy(s->m.oldPos, s->m.pos, sizeof(s->m.pos));
-	if (raycast(&lookAtGp_best, &s->m, lookAtGp_origin, lookAtGp_dir)) {
+	memcpy(s->oldRot, s->rot, sizeof(s->rot));
+	memcpy(s->oldPos, s->pos, sizeof(s->pos));
+	if (raycast(&lookAtGp_best, s, lookAtGp_origin, lookAtGp_dir)) {
 		strcpy(lookAtGp_winner, currentGroup->name);
 	}
 }
@@ -299,7 +299,7 @@ int64_t* look(int64_t dist) {
 		// This is the offset from `bctx`'s position, but still with the world rotation (no rotation)
 		offset intermediate;
 		range(i, 3) {
-			intermediate[i] = dirWorld[i]*dist/FIXP + updPlayer->m.pos[i] - bctx.transf.pos[i];
+			intermediate[i] = dirWorld[i]*dist/FIXP + updPlayer->pos[i] - bctx.transf.pos[i];
 		}
 
 		// Convert `intermediate` to use `bctx`'s rotation
@@ -538,10 +538,10 @@ void dl_lookAtGp(gamestate *gs, int myPlayer) {
 	// to avoid that case. This very large number works just
 	// as well for our purposes.
 	lookAtGp_best = (fraction){.numer = INT64_MAX/FIXP, .denom = 1};
-	memcpy(lookAtGp_origin, gs->players[myPlayer].m.pos, sizeof(lookAtGp_origin));
+	memcpy(lookAtGp_origin, gs->players[myPlayer].pos, sizeof(lookAtGp_origin));
 
 	// Todo: Surely we'll need this more often, right? Save it somewhere?
-	iquat_apply(lookAtGp_dir, gs->players[myPlayer].m.rot, ((unitvec const){0, FIXP, 0}));
+	iquat_apply(lookAtGp_dir, gs->players[myPlayer].rot, ((unitvec const){0, FIXP, 0}));
 
 	bctx.solidCallback = lookAtGp_test;
 	processUpd(gs, myPlayer, 0);

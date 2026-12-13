@@ -44,7 +44,7 @@ static char step(gamestate *_unused, void *_data) {
 	if (time > duration) time = duration;
 
 	range(i, 3) ci->m.oldPos[i] = ci->m.pos[i];
-	range(i, 4) ci->m.oldRot[i] = ci->m.rot[i];
+	range(i, 4) ci->oldRot[i] = ci->rot[i];
 
 	char rotChanged = 0;
 	range(i, 4) rotChanged |= (p1.rot[i] != p2.rot[i]);
@@ -85,12 +85,12 @@ static char step(gamestate *_unused, void *_data) {
 		);
 
 		// Re-apply scaled rotation to get our interpolated orientation.
-		iquat_mult(ci->m.rot, difference, p1.rot);
+		iquat_mult(ci->rot, difference, p1.rot);
 	} else {
 		// Could use the above code for this case,
 		// but then there's integer rounding concerns and it's just a mess.
 		// For now this feels like the smaller headache.
-		range(i, 4) ci->m.rot[i] = p2.rot[i];
+		range(i, 4) ci->rot[i] = p2.rot[i];
 	}
 
 	// Todo: The velbox drifts at a constant speed,
@@ -197,7 +197,7 @@ void tskRails_timeHelper(tskRailsData *data) {
 	data->time--;
 	// Steps that don't rotate don't bother updating the rotation,
 	// so we do that here in case we're in the middle of some such step.
-	memcpy(data->ci->m.rot, pts[data->ic].rot, sizeof(iquat));
+	memcpy(data->ci->rot, pts[data->ic].rot, sizeof(iquat));
 	// And finally run one step (undoing the "one step backwards"),
 	// this has all the usual logic about interping positions / rotations
 	// so the things spawn in without snapping even if in the middle

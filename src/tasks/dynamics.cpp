@@ -45,18 +45,18 @@ struct pendingCollide {
 static char step(gamestate *gs, void *_data) {
 	tskDynamicsData *data = (tskDynamicsData*)_data;
 
-	memcpy(data->s.m.oldPos, data->s.m.pos, sizeof(offset));
-	memcpy(data->s.m.oldRot, data->s.m.rot, sizeof(iquat));
-	iquat_mult(data->s.m.rot, data->s.m.oldRot, data->rvel);
-	iquat_norm(data->s.m.rot);
+	memcpy(data->s.oldPos, data->s.pos, sizeof(offset));
+	memcpy(data->s.oldRot, data->s.rot, sizeof(iquat));
+	iquat_mult(data->s.rot, data->s.oldRot, data->rvel);
+	iquat_norm(data->s.rot);
 
 	data->vel[2] -= GRAVITY;
-	range(i, 3) data->s.m.pos[i] += data->vel[i];
+	range(i, 3) data->s.pos[i] += data->vel[i];
 
-	box *p = data->s.m.b->parent;
+	box *p = data->s.b->parent;
 	// For now these are 1-frame only boxes,
 	// so we know it's dead!
-	velbox_reclaimDead(data->s.m.b);
+	velbox_reclaimDead(data->s.b);
 
 	list<mover*> toCheck;
 	list<pendingCollide> collisions;
@@ -65,13 +65,14 @@ static char step(gamestate *gs, void *_data) {
 	//       the task's data, I guess.
 	toCheck.init();
 	collisions.init();
-	p = velbox_query(p, data->s.m.oldPos, data->vel, 2000, &toCheck);
+	p = velbox_query(p, data->s.oldPos, data->vel, 2000, &toCheck);
 	offset total_vel = {0}, total_pos = {0};
 	offset total_rvel = {0}; // , total_turn = {0};
 	rangeconst(iter, toCheck.num) {
 		collisions.num = 0;
 		pendingCollide *collide = &collisions.add();
-		solid *s = solidFromMover(toCheck[iter]);
+		// TODO Assumptions about `type` have changed since I wrote this line.
+		solid *s = (solid*) toCheck[iter];
 		// Todo: Could do a finer-grain check here using a sphere that contains the entire box?
 		//       Probably worth it, even if it catches only a few false positives, since we have
 		//       to do like 8 other checks otherwise...
@@ -82,11 +83,11 @@ static char step(gamestate *gs, void *_data) {
 			//      take linear combinations of (rows? cols?)
 			//      to get each corner.
 			// TODO "Sm" naming is still dumb, still need to fix it
-			iquat_applySm(o1, data->s.m.oldRot, cornerDefns[knob]);
-			iquat_applySm(o2, data->s.m.rot, cornerDefns[knob]);
+			iquat_applySm(o1, data->s.oldRot, cornerDefns[knob]);
+			iquat_applySm(o2, data->s.rot, cornerDefns[knob]);
 			range(k, 3) {
-				corner_p1[k] = o1[k] + data->s.m.oldPos[k];
-				corner_p2[k] = o2[k] + data->s.m.pos[k];
+				corner_p1[k] = o1[k] + data->s.oldPos[k];
+				corner_p2[k] = o2[k] + data->s.pos[k];
 			}
 			int32_t time_dummy;
 			int64_t dist = collide_check(corner_p1, corner_p2, KNOB_R, s, collide->forceDir, collide->contactVel, &time_dummy);
@@ -219,7 +220,7 @@ static char step(gamestate *gs, void *_data) {
 		offset rvel; // , turn;
 		range(i, 3) {
 			data->vel[i] += (total_vel[i] + (total_vel[i] >= 0 ? FIXP-1 : 1-FIXP)) / FIXP;
-			data->s.m.pos[i] += (total_pos[i] + (total_pos[i] >= 0 ? FIXP-1 : 1-FIXP)) / FIXP;
+			data->s.pos[i] += (total_pos[i] + (total_pos[i] >= 0 ? FIXP-1 : 1-FIXP)) / FIXP;
 			rvel[i] = total_rvel[i] / FIXP;
 			//turn[i] = total_turn[i] / FIXP;
 			total_vel[i] = total_pos[i] = 0;
@@ -300,16 +301,16 @@ void tskDynamics_create(gamestate *gs, buildCtx *c, offset const vel, iquat cons
 	tskDynamicsData *data = (tskDynamicsData*)malloc(sizeof(tskDynamicsData));
 	addTaskEnd(gs, TSK_DYNAMICS, data);
 
-	memcpy(data->s.m.pos, c->transf.pos, sizeof(offset));
-	memcpy(data->s.m.rot, c->transf.rot, sizeof(iquat));
-	data->s.m.type = 0; // Means "cube" I guess
+	memcpy(data->s.pos, c->transf.pos, sizeof(offset));
+	memcpy(data->s.rot, c->transf.rot, sizeof(iquat));
+	data->s.type = 0; // Means "cube" I guess
 	data->s.dimens[0] = data->s.dimens[1] = data->s.dimens[2] = RADIUS_I_GUESS;
 	data->s.tex = 8;
 
 	memcpy(data->vel, vel, sizeof(offset));
 	memcpy(data->rvel, rvel, sizeof(iquat));
 
-	range(i, 3) data->s.m.oldPos[i] = data->s.m.pos[i] - data->vel[i];
+	range(i, 3) data->s.oldPos[i] = data->s.pos[i] - data->vel[i];
 
 	// TODO Need to make sure vb_now is set up before we do any sort of level loading (editing or otherwise),
 	//      then I can remove this line.
@@ -318,7 +319,7 @@ void tskDynamics_create(gamestate *gs, buildCtx *c, offset const vel, iquat cons
 	solidPutVb(&data->s, gs->vb_root, 1);
 	// Unlike `oldPos`, this isn't used in `solidPutVb`,
 	// so we don't really care what it is yet.
-	memset(data->s.m.oldRot, 0, sizeof(iquat));
+	memset(data->s.oldRot, 0, sizeof(iquat));
 }
 
 void defineTask_dynamics(taskDefn *d) {

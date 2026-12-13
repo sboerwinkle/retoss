@@ -101,9 +101,9 @@ static void respawn(gamestate *gs, taskStockData *data, int i) {
 	data->spawnIx = (data->spawnIx+1) % data->spawns.num;
 	int64_t *spawnPos = data->spawns[data->spawnIx].o;
 
-	memcpy(p->m.pos, spawnPos, sizeof(offset));
+	memcpy(p->pos, spawnPos, sizeof(offset));
 	// IDK if we technically need this as well, seems reasonable
-	memcpy(p->m.oldPos, spawnPos, sizeof(offset));
+	memcpy(p->oldPos, spawnPos, sizeof(offset));
 }
 
 static void handleNewPlayers(gamestate *gs, taskStockData *data) {

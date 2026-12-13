@@ -50,12 +50,12 @@ static void use(gamestate *gs, player *p, char input, toolInst *_data) {
 
 		// TODO: This is pretty common now, add helper method for it
 		unitvec look;
-		iquat_apply(look, p->m.rot, ((unitvec const){0, FIXP, 0}));
+		iquat_apply(look, p->rot, ((unitvec const){0, FIXP, 0}));
 		offset p1;
 		offset vel;
 		range(i, 3) {
-			p1[i] = p->m.oldPos[i] + 500*look[i]/FIXP;
-			vel[i] = p->m.pos[i] - p->m.oldPos[i] + 100*look[i]/FIXP;
+			p1[i] = p->oldPos[i] + 500*look[i]/FIXP;
+			vel[i] = p->pos[i] - p->oldPos[i] + 100*look[i]/FIXP;
 		}
 
 		p->shoot += 4;

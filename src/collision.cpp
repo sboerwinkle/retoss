@@ -28,9 +28,9 @@ int64_t collide_check(offset const oldPos, offset const dest, int32_t radius, so
 		&& dest[0] >= -6400 && oldPos[0] <= -6200;
 	*/
 	offset v1raw;
-	range(i, 3) v1raw[i] = oldPos[i] - s->m.oldPos[i];
+	range(i, 3) v1raw[i] = oldPos[i] - s->oldPos[i];
 	offset v2raw;
-	range(i, 3) v2raw[i] = dest[i] - s->m.pos[i];
+	range(i, 3) v2raw[i] = dest[i] - s->pos[i];
 
 	// I think converting these to `imat`s and then using them once each
 	// is probably less efficient than just using the direct quaternion-application
@@ -38,8 +38,8 @@ int64_t collide_check(offset const oldPos, offset const dest, int32_t radius, so
 	// (specifically, once we have objects with multiple 'pushee' centers,
 	//  or if we cache rotations of big things or something, idk)
 	imat rot1, rot2;
-	imatFromIquatInv(rot1, s->m.oldRot);
-	imatFromIquatInv(rot2, s->m.rot);
+	imatFromIquatInv(rot1, s->oldRot);
+	imatFromIquatInv(rot2, s->rot);
 
 	offset v1, v2;
 	imat_applySm(v1, rot1, v1raw);
@@ -275,7 +275,7 @@ foundSampleNorm:;
 	imat_applySm(v2, rot2, magicPt);
 	// We don't know the geometry of the caller, so they're responsible for
 	// accounting for their own velocity and spin.
-	range(i, 3) contactVel_out[i] = s->m.oldPos[i] - s->m.pos[i] + v1[i] - v2[i];
+	range(i, 3) contactVel_out[i] = s->oldPos[i] - s->pos[i] + v1[i] - v2[i];
 
 	return dist;
 }
@@ -329,23 +329,7 @@ int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius) {
 // with a whole nasty nested network of solids.
 // Maybe a related problem, do we keep this network around? Or do we add things to it as we go???
 
-static char raycast_inner(fraction *best, mover const *m, offset const vWorld, imat const rot, unitvec const dir) {
-	int64_t const *dimens;
-	int32_t type = m->type & T_MASK;
-	if (type == T_PLAYER) {
-		dimens = (int64_t const[]){PLAYER_SHAPE_RADIUS, PLAYER_SHAPE_RADIUS, PLAYER_SHAPE_RADIUS};
-	} else if (type == T_PROJ) {
-		fraction tmp = { .denom = FIXP };
-		tmp.numer = raycast_sphere(vWorld, dir, m->b->r);
-		if (tmp.numer < 0) return 0;
-		if (best->lt(tmp)) return 0;
-		*best = tmp;
-		return 1;
-	} else {
-		solid *s = solidFromMover(m);
-		dimens = s->dimens;
-	}
-
+static char raycast_solid(fraction *best, solid const *s, offset const vWorld, imat const rot, unitvec const dir) {
 	offset vSolid;
 	imat_applySm(vSolid, rot, vWorld);
 	unitvec dirSolid;
@@ -357,7 +341,7 @@ static char raycast_inner(fraction *best, mover const *m, offset const vWorld, i
 		int dim = i/2;
 		int sign = (i%2) ? -1 : 1;
 		fraction frac = {
-			.numer = dot(vSolid, dim, sign) + dimens[dim],
+			.numer = dot(vSolid, dim, sign) + s->dimens[dim],
 			.denom = dot(dirSolid, dim, sign)
 		};
 		if (frac.denom < 0) {
@@ -376,13 +360,29 @@ static char raycast_inner(fraction *best, mover const *m, offset const vWorld, i
 	return 1;
 }
 
+static char raycast_sphere_helper(fraction *best, mover *m, offset const vWorld, unitvec const dir) {
+	fraction tmp = { .denom = FIXP };
+	tmp.numer = raycast_sphere(vWorld, dir, m->b->r);
+	if (tmp.numer < 0) return 0;
+	if (best->lt(tmp)) return 0;
+	*best = tmp;
+	return 1;
+}
+
 char raycast(fraction *best, mover *m, offset const origin, unitvec const dir) {
 	offset vWorld;
 	range(i, 3) vWorld[i] = m->oldPos[i] - origin[i];
-	imat rot;
-	imatFromIquatInv(rot, m->oldRot);
 
-	return raycast_inner(best, m, vWorld, rot, dir);
+	int32_t type = m->type & T_MASK;
+	if (type == T_PROJ) {
+		return raycast_sphere_helper(best, m, vWorld, dir);
+	}
+	solid *s = (solid*) m;
+
+	imat rot;
+	imatFromIquatInv(rot, s->oldRot);
+
+	return raycast_solid(best, s, vWorld, rot, dir);
 }
 
 char raycast_interp(fraction *best, mover *m, offset const origin1, offset const origin2, unitvec const dir, float interpRatio) {
@@ -392,10 +392,17 @@ char raycast_interp(fraction *best, mover *m, offset const origin1, offset const
 		int64_t x2 = m->pos[i]    - origin2[i];
 		vWorld[i] = x1 + (int64_t)(interpRatio*(x2-x1));
 	}
+
+	int32_t type = m->type & T_MASK;
+	if (type == T_PROJ) {
+		return raycast_sphere_helper(best, m, vWorld, dir);
+	}
+	solid *s = (solid*) m;
+
 	imat rot1, rot2;
-	imatFromIquatInv(rot1, m->oldRot);
-	imatFromIquatInv(rot2, m->rot);
+	imatFromIquatInv(rot1, s->oldRot);
+	imatFromIquatInv(rot2, s->rot);
 	range(i, 9) rot1[i] += (int32_t)(interpRatio*(rot2[i] - rot1[i]));
 
-	return raycast_inner(best, m, vWorld, rot1, dir);
+	return raycast_solid(best, s, vWorld, rot1, dir);
 }

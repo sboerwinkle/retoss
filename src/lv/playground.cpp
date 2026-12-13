@@ -73,8 +73,6 @@ extern "C" void lv_playground(gamestate *gs) {
 }
 
 static void rubblePortion() {
-	//bctx.resel();
-
 	bctx.push();
 	gp("0");
 	bctx.pos(pvar("pos", (offset const){32000, 0, -8000}));
