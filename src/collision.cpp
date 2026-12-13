@@ -303,10 +303,9 @@ char collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, 
 	return 0;
 }
 
-// Todo: Actually returns the distance until closest approach (if it hits), not
-//       the distance until it hits the surface. Doesn't really matter for our
-//       current usages. Will have to handle trying to square `radius` if it
-//       needs to be better...
+// Todo: This currently uses something that isn't quite a sphere
+//       (A cone, with the point facing opposite to `dir`).
+//       We'd have to think about squaring `radius` to get a proper (half) sphere.
 int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius) {
 	int64_t x = dot(pos, dir);
 	if (x < 0) return -1;
@@ -316,8 +315,14 @@ int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius) {
 	}
 	int64_t lowerBound = std::max(labs(p[0]), std::max(labs(p[1]), labs(p[2])));
 	if (lowerBound >= radius) return -1;
-	if (mag(p) >= radius) return -1;
-	return x;
+	int64_t m = mag(p);
+	if (m >= radius) return -1;
+
+	// This is where the inaccuracy is; it would be more correct to take sqrt(radius^2 - m^2)
+	int64_t depth = radius-m;
+
+	if (depth > x) return 0;
+	return x-depth;
 }
 
 // Next up is probably figuring out how to collide something that has a number of spheres
