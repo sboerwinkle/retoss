@@ -8,7 +8,7 @@ import time
 import traceback
 import asyncio
 
-MAGIC_FIRST_BYTE = 0x9A
+MAGIC_FIRST_BYTE = 0x9B
 FRAME_ID_MAX = 1<<29
 # Note this isn't really "secure", e.g. it's trivially easy to learn the length of the password.
 # This is just to keep out the riffraff (port scanners).
