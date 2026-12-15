@@ -115,6 +115,7 @@ static int vtxIdx_cubeSixFace = -1;
 static int vtxIdx_pane = -1;
 static int vtxIdx_jumpGuide = -1;
 
+static float matWorldToCam[16];
 static float matWorldToScreen[16];
 static float camHoverDir[3];
 static float ifovX, ifovY;
@@ -542,7 +543,7 @@ static void checkReload() {
 	texReloadFlag.store(0, std::memory_order::release);
 }
 
-static float calcCamDist(float *matWorldToCam, offset const p1, offset const p2, gamestate *gs, float fovInverse, int64_t hovDist) {
+static float calcCamDist(offset const p1, offset const p2, gamestate *gs, float fovInverse, int64_t hovDist) {
 	unitvec dir;
 	range(i, 3) dir[i] = camHoverDir[i]*FIXP;
 	float y = GFX_Z_NEAR;
@@ -614,7 +615,6 @@ void setupFrame(player const *p, gamestate *gs, lookConfig *lookCfg) {
 	// GL stuff that we change over the course of drawing a frame
 	glEnable(GL_DEPTH_TEST);
 
-	float matWorldToCam[16];
 	// Grab the camera rotation and reverse it
 	quat quatWorldToCam;
 	memcpy(quatWorldToCam, quatCamRotation, sizeof(quat));
@@ -637,7 +637,7 @@ void setupFrame(player const *p, gamestate *gs, lookConfig *lookCfg) {
 
 	// This also populates `gfx_nearMovers`, so we call it even when we're dead.
 	// Could skip most of it in that case, but why bother.
-	gfx_camDist = calcCamDist(matWorldToCam, p->oldPos, p->pos, gs, lookCfg->fovInv, hovDist);
+	gfx_camDist = calcCamDist(p->oldPos, p->pos, gs, lookCfg->fovInv, hovDist);
 	// Previously I'd use `p1` and `p2` directly and just set
 	// `gfx_camDist` into `matWorldToCam[13]`. This was neat,
 	// but meant our calculations for how to draw trails were
@@ -777,22 +777,57 @@ void drawBillboard(offset p1, offset p2, int tex, float x, float y, float w, int
 	selectPaneSprite(tex, x, y, w, r);
 	float matWorld[16] = {0};
 
-	float facing[3];
+	float toObj[3];
 	matWorld[15] = 1;
 	range(i, 3) {
 		int64_t x1 = p1[i] - gfx_camPos1[i];
 		int64_t x2 = p2[i] - gfx_camPos2[i];
-		matWorld[12+i] = x1 + gfx_interpRatio*(x2-x1);
-		facing[i] = -matWorld[12+i];
+		toObj[i] = matWorld[12+i] = x1 + gfx_interpRatio*(x2-x1);
 	}
 
-	norm_zeroSafe(facing);
-	float vx[3], vy[3];
-	coordSystemFromFacing(vx, vy, facing);
+	norm_zeroSafe(toObj);
+	float vx[3], vz[3];
+
+	// Okay, so we have the world vectors that correspond to cardinal directions in screen space,
+	// and we want to rotate them slightly. The depth vector (Y) we want to line up with `toObj`,
+	// and the other 2 will be the basis vectors for drawing the billboarded sprite.
+	// This is the code to do that!
+	/*
+	S (the shadow) is the negative projection of `toObj` onto the old X/Z plane.
+	Its magnitude will be the `sin` of the angle.
+	We'll call its unit vector Q.
+	X' = X + (Y*sin - Q*(1-cos))*dot(X,Q)
+	X' = X + (Y*sin - Q*(1-cos))*dot(X,S)/sin
+	X' = X + (Y - Q*(1-cos)/sin)*dot(X,S)
+	X' = X + (Y - S*(1-cos)/sin^2)*dot(X,S)
+
+	  (1-cos)/(sin^2)
+	= (1-cos)/(1-cos^2)
+	= (1-cos)/(1-cos)/(1+cos)
+	= 1/(1+cos)
+	*/
+	float cosine = dot(toObj, gfx_lookDir);
+	float shadow[3];
+	range(i, 3) {
+		shadow[i] = cosine*gfx_lookDir[i] - toObj[i];
+		// Initialize our vectors with the old X/Z values
+		vx[i] = matWorldToCam[4*i];
+		vz[i] = matWorldToCam[4*i+2];
+	}
+	float dotX = dot(shadow, vx);
+	float dotZ = dot(shadow, vz);
+	// Trig Bull Shit. This is what shakes out of the formula, but I don't understand "why" at a deep level.
+	float tbs = 1 / (1 + cosine);
+	range(i, 3) {
+		float change = gfx_lookDir[i] - tbs*shadow[i];
+		vx[i] += change*dotX;
+		vz[i] += change*dotZ;
+	}
+
 	// Todo: Some similar code to `drawPane` here, maybe refactor to be shared somehow?
 	range(i, 3) {
 		matWorld[i] = r*vx[i];
-		matWorld[8+i] = r*vy[i];
+		matWorld[8+i] = r*vz[i];
 	}
 
 	float matScreen[16];

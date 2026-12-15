@@ -376,6 +376,10 @@ void perspective(float* m, float invSlopeX, float invSlopeY, float zNear) {
 	m[15] = 0;
 }
 
+float dot(float const a[3], float const b[3]) {
+	return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+}
+
 // Assumes `o` isn't, like, super-duper big
 int64_t dot(offset const o, unitvec const v) {
 	return (o[0]*v[0] + o[1]*v[1] + o[2]*v[2])/FIXP;

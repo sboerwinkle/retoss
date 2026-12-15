@@ -77,6 +77,7 @@ extern void mat4Transf(float* res, float x, float y, float z);
 
 extern void perspective(float* m, float invSlopeX, float invSlopeY, float zNear);
 
+extern float dot (float const a[3], float const b[3]);
 extern int64_t dot(offset const o, unitvec const v);
 extern int32_t dot(unitvec const a, unitvec const b);
 extern void cross(unitvec output, unitvec const a, unitvec const b);
