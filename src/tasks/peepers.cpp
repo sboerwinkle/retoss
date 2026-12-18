@@ -18,6 +18,7 @@
 // Controls the padding on list allocations.
 // Exceeding this will mean a re-allocation.
 #define PEEPER_COUNT_PAD 5
+#define ACCEL 20
 
 // TODO Peepers can probably coast along for several frames at a time while idle,
 //      which means their physics can avoid continuous re-checks in that state
@@ -35,6 +36,8 @@ static void putVb(taskPeeper *peep, box *guess) {
 	velbox_insert(guess, tmp);
 }
 
+static void peeperBrain(gamestate *gs, taskPeeper *peep);
+
 static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toCheck);
 
 static char step(gamestate *gs, void *_data) {
@@ -45,6 +48,7 @@ static char step(gamestate *gs, void *_data) {
 	toCheck.init();
 	range(i, l.num) {
 		taskPeeper *peep = &l[i];
+		peeperBrain(gs, peep);
 		if (peeperPhysics(gs, peep, &toCheck)) {
 			l.quickRmAt(i);
 			if (i < l.num) {
@@ -73,6 +77,41 @@ static char physLe(mover* const &a, mover* const &b) {
 	return a->pos[2] >= b->pos[2];
 }
 
+static void peeperBrain(gamestate *gs, taskPeeper *peep) {
+	player *p = &gs->players[0];
+	offset pos;
+	offset vel;
+	// We have to use `oldPos`, since the peeper hasn't positioned itself yet :(
+	// Could also do it after physics, I guess that would be fine.
+	range(i, 3) {
+		pos[i] = p->oldPos[i] - peep->oldPos[i];
+		// player gumminess means p->vel will be weird, don't use it directly.
+		vel[i] = p->pos[i] - p->oldPos[i] - peep->vel[i];
+	}
+	int64_t dist = mag(pos);
+	unitvec dir;
+	range(i, 3) dir[i] = pos[i]*FIXP/dist;
+	int64_t spd = dot(vel, dir);
+	// t^2 - spd*t - dist = 0
+	// t = spd/2 +- sqrt(spd^2 + 4*dist)/2
+	//   = spd/2 +- sqrt((spd/2)^2 + dist)
+	// That only works if accel == 2 (a/2*t^2 == t^2),
+	// so we scale stuff:
+	dist = dist*2/ACCEL;
+	spd = spd/ACCEL;
+	int64_t t;
+	if (spd < (1<<25) && dist < (1L<<50)) {
+		t = spd + sqrt(spd*spd+dist);
+	} else {
+		t = spd*2 >= 0 ? spd*2 : 0;
+	}
+	// Figure out where we're expected to be at the (approximate) time of impact,
+	// and aim there.
+	range(i, 3) pos[i] += t*vel[i];
+	dist = mag(pos);
+	range(i, 3) peep->vel[i] += pos[i]*ACCEL/dist;
+}
+
 static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toCheck) {
 	list<mover*> &toCheck = *_toCheck;
 
@@ -85,6 +124,7 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 	velbox_reclaimDead(peep->b);
 
 	offset dest;
+	// TODO uhhhhh do I need to have this in `pos` until the very end? Or not?
 	memcpy(dest, peep->pos, sizeof(dest));
 	unitvec forceDir;
 	offset contactVel;
