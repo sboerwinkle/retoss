@@ -21,6 +21,7 @@ struct mover; // "box" and "gamestate" reference each other's types
 #define T_MASK (15*16)
 // 16 unused?
 #define T_PLAYER 32
+#define T_PEEP 48
 #define T_PROJ 64
 
 // Heirarchy of types is a mess right now.

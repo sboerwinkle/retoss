@@ -14,6 +14,7 @@
 #include "blast.h"
 #include "explosion.h"
 #include "killPlane.h"
+#include "peepers.h"
 
 #include "grenades.h"
 
@@ -133,6 +134,11 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 			// Don't collide with rockets or grenades
 			continue;
 		}
+		if (type == T_PEEP) {
+			// TODO: Grenades bouncing off peeps would more
+			//       consistently knock them away
+			continue;
+		}
 		if (type && type != T_PLAYER) {
 			printf("tasks/grenades: bad type 0x%X\n", type);
 			continue;
@@ -180,8 +186,13 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 	rangeconst(iter, toCheck.num) {
 		mover *other = toCheck[iter];
 		int32_t type = other->type & T_MASK;
-		if (type != T_PLAYER) continue;
-		if (((player*)other)->team == nade->team) continue;
+		if (type == T_PLAYER) {
+			if (((player*)other)->team == nade->team) continue;
+		} else if (type == T_PEEP) {
+			if (((taskPeeper*)other)->team == nade->team) continue;
+		} else {
+			continue;
+		}
 		offset delta;
 		range(i, 3) delta[i] = nade->oldPos[i] - other->oldPos[i];
 		int64_t mg = mag(delta);

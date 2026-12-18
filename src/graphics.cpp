@@ -587,7 +587,7 @@ static float calcCamDist(offset const p1, offset const p2, gamestate *gs, float 
 	fraction best = {.numer=hovDist, .denom=FIXP};
 	rangeconst(i, gfx_nearMovers.num) {
 		mover *m = gfx_nearMovers[i];
-		// Treat players and projectiles as transparent for these purposes
+		// Treat players, peepers, and projectiles as transparent for these purposes
 		if ((m->type & T_MASK) != 0) continue;
 		range(j, 4) {
 			raycast_interp(&best, m, corners1[j], corners2[j], dir, gfx_interpRatio);

@@ -374,7 +374,7 @@ char raycast(fraction *best, mover *m, offset const origin, unitvec const dir) {
 	range(i, 3) vWorld[i] = m->oldPos[i] - origin[i];
 
 	int32_t type = m->type & T_MASK;
-	if (type == T_PROJ) {
+	if (type == T_PROJ || type == T_PEEP) {
 		return raycast_sphere_helper(best, m, vWorld, dir);
 	}
 	solid *s = (solid*) m;
@@ -394,7 +394,7 @@ char raycast_interp(fraction *best, mover *m, offset const origin1, offset const
 	}
 
 	int32_t type = m->type & T_MASK;
-	if (type == T_PROJ) {
+	if (type == T_PROJ || type == T_PEEP) {
 		return raycast_sphere_helper(best, m, vWorld, dir);
 	}
 	solid *s = (solid*) m;

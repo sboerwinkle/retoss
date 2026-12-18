@@ -10,6 +10,7 @@
 			"lost" logic should account for "over-shot target" scenario
 		Surface check is processed on a delay, so we only need to do it on the real timeline
 	- Despawn if lost for too long
+	- Grenades bounce off peepers
 	- Raycast to players (rifle range?) and alert
 		Also processed on a delay
 		Alerted enemies only raycast their target, and more aggressively

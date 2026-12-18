@@ -15,6 +15,7 @@
 
 #include "blast.h"
 #include "explosion.h"
+#include "peepers.h"
 
 #include "rocket.h"
 
@@ -89,15 +90,11 @@ static char step(gamestate *gs, void *_data) {
 		mover *other = toCheck[iter];
 		int32_t type = other->type & T_MASK;
 		int32_t time;
-		if (type == T_PROJ) {
-			// Todo interact with more kinds of things, not just rockets
-			if ((other->type & ST_MASK) == ST_P_ROCKET) {
-				char hit = collide_sphere(data->oldPos, data->pos, RADIUS*2, other, &time);
-				if (hit && time < bestTime) {
-					best = other;
-					bestTime = time;
-					memcpy(bestVec, other->pos, sizeof(bestVec));
-				}
+		if (type == T_PROJ || type == T_PEEP) {
+			char hit = collide_sphere(data->oldPos, data->pos, RADIUS + other->b->r, other, &time);
+			if (hit && time < bestTime) {
+				best = other;
+				bestTime = time;
 			}
 			continue;
 		}
@@ -126,9 +123,12 @@ static char step(gamestate *gs, void *_data) {
 	if (best) {
 		int32_t type = T_MASK & best->type;
 		if (type == T_PROJ) {
-			memcpy(data->pos, bestVec, sizeof(bestVec));
-			taskRocket *other = (taskRocket*) best;
-			other->live = 0;
+			memcpy(data->pos, best->pos, sizeof(offset));
+			// For now I think the only kind of projectile they can hit is another rocket
+			if ((ST_MASK & best->type) == ST_P_ROCKET) {
+				taskRocket *other = (taskRocket*) best;
+				other->live = 0;
+			}
 			// data->vel unchanged.
 		} else if (type == T_PLAYER) {
 			// Ignore the surface velocity of players,
@@ -144,6 +144,12 @@ static char step(gamestate *gs, void *_data) {
 			// (you should be caught in the blast, too)
 			player_hit(NULL, 0, pl, 1);
 		} else {
+			if (type == T_PEEP) {
+				range(i, 3) bestVec[i] = data->vel[i] - best->pos[i] + best->oldPos[i];
+				taskPeepers_hit(best, 1);
+			}
+			// In non-peeper cases, `bestVec` will have the stored contactVel
+
 			range(i, 3) {
 				data->pos[i] -= bestVec[i] * (FIXP-bestTime) / FIXP;
 				data->vel[i] -= bestVec[i];

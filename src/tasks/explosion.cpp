@@ -8,6 +8,7 @@
 #include "../player.h"
 
 #include "grenades.h"
+#include "peepers.h"
 
 #include "explosion.h"
 
@@ -23,27 +24,31 @@ static char step(gamestate *gs, void *_data) {
 	velbox_query(data->parent, data->p1, queryV, data->radius, &blastMovers);
 	rangeconst(iter, blastMovers.num) {
 		mover *m = blastMovers[iter];
-		if ((m->type & T_MASK) == T_PLAYER) {
-			player *blastee = (player*) m;
-			offset d;
-			range(i, 3) d[i] = blastee->pos[i] - data->p2[i];
+		char const isPlayer = (m->type & T_MASK) == T_PLAYER;
+		char const isPeep = (m->type & T_MASK) == T_PEEP;
+		char const isNade = (m->type & (T_MASK+ST_MASK)) == T_PROJ+ST_P_NADE;
+		if (!isPlayer && !isPeep && !isNade) continue;
 
-			// This should almost always be small enough to safely square,
-			// but for relativistic players maybe not.
-			int64_t mg = mag(d);
-			if (mg > data->radius || !mg) continue;
-			range(i, 3) blastee->vel[i] += d[i]*data->launch/mg;
-			player_hit(gs, gs->clock+1, blastee, data->dmg);
-		} else if ((m->type & (T_MASK+ST_MASK)) == T_PROJ+ST_P_NADE) {
-			taskGrenade *nade = (taskGrenade*)m;
-			nade->dying |= 128;
-			// Some very similar logic here about launching things...
-			offset d;
-			range(i, 3) d[i] = nade->pos[i] - data->p2[i];
-			int64_t mg = mag(d);
-			if (mg > data->radius || !mg) continue;
-			range(i, 3) nade->vel[i] += d[i]*data->launch/mg;
+		offset d;
+		range(i, 3) d[i] = m->pos[i] - data->p2[i];
+		// This should almost always be small enough to safely square,
+		// but for relativistic objects maybe not.
+		int64_t mg = mag(d);
+		if (mg > data->radius || !mg) continue;
+
+		int64_t *vel;
+		if (isPlayer) {
+			vel = ((player*)m)->vel;
+			player_hit(gs, gs->clock+1, (player*)m, data->dmg);
+		} else if (isPeep) {
+			vel = ((taskPeeper*)m)->vel;
+			taskPeepers_hit(m, data->dmg);
+		} else if (isNade) {
+			vel = ((taskGrenade*)m)->vel;
+			((taskGrenade*)m)->dying |= 128;
 		}
+
+		range(i, 3) vel[i] += d[i]*data->launch/mg;
 	}
 
 	blastMovers.destroy();

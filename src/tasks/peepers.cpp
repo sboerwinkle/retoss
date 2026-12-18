@@ -145,6 +145,10 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 			// Don't collide with rockets or grenades
 			continue;
 		}
+		if (type == T_PEEP) {
+			// For now, no peep-peep collisions
+			continue;
+		}
 		if (type && type != T_PLAYER) {
 			printf("tasks/peepers: bad type 0x%X\n", type);
 			continue;
@@ -179,9 +183,10 @@ static char trans(gamestate *gs, void **ptr) {
 	transItemCount(&data->l);
 	rangeconst(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
-		transMover(peep, T_PROJ);
+		transMover(peep, T_PEEP);
 		transOffset(peep->vel);
 		trans8(&peep->team);
+		trans8(&peep->hp);
 	}
 
 	return 0;
@@ -231,13 +236,20 @@ void taskPeepers_clear2(void *_data) {
 	l.num = 0;
 }
 
+extern void taskPeepers_hit(mover *m, int dmg) {
+	((taskPeeper*)m)->hp -= dmg;
+}
+
 static void draw(void *_data, int32_t now) {
 	taskPeeperData *data = (taskPeeperData*)_data;
 	int64_t r = RADIUS;
 	range(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
+		// TODO: Common with player draw logic, should centralize or something
+		tint(1, 0, 0, 0.3*(4-peep->hp)/4);
 		drawBillboard(peep->oldPos, peep->pos, TEX_PEEP, 0.0/64, 48.0/64, 16.0/64, r);
 	}
+	tint(0,0,0,0);
 
 	// Iris smaller than eyeball
 	r/=2;
@@ -286,8 +298,9 @@ void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent, char tea
 	memcpy(peep->pos, p1, sizeof(offset));
 	memcpy(peep->vel, vel, sizeof(offset));
 
-	peep->type = T_PROJ;
+	peep->type = T_PEEP;
 	peep->team = team;
+	peep->hp = 4;
 
 	// a dead box with the right parent
 	peep->b = velbox_alloc();

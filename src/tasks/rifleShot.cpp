@@ -13,6 +13,7 @@
 #include "../tools/rifle.h"
 
 #include "blast.h"
+#include "peepers.h"
 #include "rocket.h"
 
 // This is a center-to-center radius,
@@ -41,8 +42,15 @@ static mover *checkShot(box *queryArea, unitvec const look, int64_t *shotOrigin,
 static char priorityHit(player *p, mover *hit) {
 	return (
 		hit
-		&& T_PLAYER == (hit->type & T_MASK)
-		&& ((player*)hit)->team != p->team
+		&& (
+			(
+				T_PLAYER == (hit->type & T_MASK)
+				&& ((player*)hit)->team != p->team
+			) || (
+				T_PEEP == (hit->type & T_MASK)
+				&& ((taskPeeper*)hit)->team != p->team
+			)
+		)
 	);
 }
 
@@ -96,6 +104,8 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 		if (type == T_PLAYER) {
 			player *shootee = (player*) result;
 			player_hit(gs, gs->clock, shootee, 1);
+		} else if (type == T_PEEP) {
+			taskPeepers_hit(result, 1);
 		} else {
 			uint32_t soundId =
 				0xFF00'FF01
@@ -115,6 +125,8 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 			velbox_query(s->b, impact, v, BLAST_RADIUS, &blastMovers);
 			rangeconst(iter, blastMovers.num) {
 				mover *m = blastMovers[iter];
+				// TODO: Maybe use the nicer pushing logic from tasks/explosion,
+				//       which can handle many types of things.
 				if (!(m->type & T_PLAYER)) continue;
 				player *blastee = (player*) m;
 				offset d;
