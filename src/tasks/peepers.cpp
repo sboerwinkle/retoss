@@ -14,6 +14,7 @@
 #include "peepers.h"
 
 #define RADIUS 800
+#define LAUNCH 800
 // How many might be added during forward simulation?
 // Controls the padding on list allocations.
 // Exceeding this will mean a re-allocation.
@@ -34,6 +35,16 @@ static void putVb(taskPeeper *peep, box *guess) {
 	tmp->end = tmp->start + 1;
 	tmp->data = peep;
 	velbox_insert(guess, tmp);
+}
+
+static void hitPlayer(gamestate *gs, taskPeeper *peep, mover *p2) {
+	player* p = (player*)p2;
+	player_hit(gs, gs->clock+1, p, 3);
+	offset l;
+	range(i, 3) l[i] = peep->pos[i] - p->pos[i];
+	// Probably overkill but oh well
+	int64_t m = mag(l);
+	range(i, 3) p->vel[i] += LAUNCH * l[i] / m;
 }
 
 static void peeperBrain(gamestate *gs, taskPeeper *peep);
@@ -123,6 +134,8 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 	// 1-frame boxes, so it must be dead
 	velbox_reclaimDead(peep->b);
 
+	if (peep->hp <= 0) return 1;
+
 	offset dest;
 	// TODO uhhhhh do I need to have this in `pos` until the very end? Or not?
 	memcpy(dest, peep->pos, sizeof(dest));
@@ -159,6 +172,13 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 		if (!dist) continue;
 		range(i, 3) contactVel[i] += peep->vel[i];
 		range(i, 3) dest[i] += forceDir[i] * dist / FIXP;
+		if (type == T_PLAYER && peep->team != ((player*)other)->team) {
+			hitPlayer(gs, peep, other);
+			peep->hp = 0;
+			// Mostly the break here is to prevent hitting multiple players in edge cases.
+			// It will probably affect the velocity of death particles once I add those.
+			break;
+		}
 		int64_t normalForce = -dot(contactVel, forceDir);
 		if (normalForce <= 0) continue;
 		// Not sure how physically realistic this is.
@@ -172,7 +192,8 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 
 	memcpy(peep->pos, dest, sizeof(dest));
 
-	return 0;
+	// The only way to kill us since the last time we checked sets hp to exactly 0
+	return !peep->hp;
 }
 
 static char trans(gamestate *gs, void **ptr) {
@@ -245,8 +266,7 @@ static void draw(void *_data, int32_t now) {
 	int64_t r = RADIUS;
 	range(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
-		// TODO: Common with player draw logic, should centralize or something
-		tint(1, 0, 0, 0.3*(4-peep->hp)/4);
+		tint(1, 0, 0, 0.6*(4-peep->hp)/3);
 		drawBillboard(peep->oldPos, peep->pos, TEX_PEEP, 0.0/64, 48.0/64, 16.0/64, r);
 	}
 	tint(0,0,0,0);

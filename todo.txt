@@ -1,8 +1,12 @@
 - Enemies
 	. Enemies in-game and rendered
-	- Can be killed
+	. Can be killed
+	- Death particle effects (pull from peeper spritesheet? Modify tasks/blast?)
+	- Death sound effects
+	- Idle sound effects
+	- Bob, render halo
 	- Bounce off surfaces, brownian motion
-	- Damage + launch on contact
+	. Damage + launch on contact
 		reverse / "vacuum" launch? Might be more hazardous
 	- Periodically check for nearby surfaces
 		Try to remain within a certain relative speed
@@ -12,9 +16,12 @@
 	- Despawn if lost for too long
 	- Grenades bounce off peepers
 	- Raycast to players (rifle range?) and alert
-		Also processed on a delay
-		Alerted enemies only raycast their target, and more aggressively
-		un-alert if they can't re-aquire
+		- cast, change states
+			Alerted enemies only raycast their target, and more aggressively
+		- un-alert if they can't re-aquire
+		- cast only periodically, with delay, from rootState
+		- Cast to random point on target when searching
+			If a corner is peeking out, there is a small but non-zero chance to be seen.
 	- Alert enemy appearance
 		red iris, should pulse and/or waver some
 	- Alert enemies accelerate towards you
