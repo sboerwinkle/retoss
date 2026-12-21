@@ -13,6 +13,7 @@
 		If lost, try to return somehow (check larger area? Remember last seen surface?)
 			"lost" logic should account for "over-shot target" scenario
 		Surface check is processed on a delay, so we only need to do it on the real timeline
+	- Idle velbox optimizations??
 	- Despawn if lost for too long
 	- Grenades bounce off peepers
 	- Raycast to players (rifle range?) and alert
@@ -66,6 +67,12 @@
 	- Grid of emitters with varying speeds along bottom
 	- Blocks destroyed at top
 	- Spawn point adjustment task to keep things grounded
+- Review step clock throughout the WHOLE codebase
+	I think currently `oldPos` corresponds to `gs->clock` for an at-rest gamestate?
+		Maybe rename it then???
+	Write up a nice document that explains all this
+	Review things that happen from *commands* vs things that happen from *player logic*,
+		since the clock will be different for each ahahaahaha
 . Add "draw" to task def'n
 . fix "rocket_clip" save... ('wip on peepers' commit)
 . Give players a full-fledged `solid`, clean up grenade/rocket impact code

@@ -1,9 +1,8 @@
 #include <math.h>
 #include "../util.h"
+#include "../gamestate.h"
 #include "../random.h"
 
-#include "../matrix.h"
-#include "../gamestate.h"
 #include "../graphics.h"
 #include "../task.h"
 #include "../serialize.h"
@@ -24,36 +23,6 @@ static void initBlastBits(tskBlastData *data) {
 	data->bb = bb;
 }
 
-/*
-A sphere occupies only about 52% of its circumscribing cube.
-However, it occupies over 60% of its circumscribing octahedron!
-This means I totally didn't waste my time with this overcomplicated
-rejection-sampling method.
-*/
-static int32_t getPt(uint32_t *seed, offset dest, int64_t r) {
-	uint32_t r1 = splitmix32(seed);
-	uint32_t r2 = splitmix32(seed);
-	int32_t x = r1 & (FIXP-1);
-	int32_t y = (r1/FIXP) & (FIXP-1);
-	int32_t z = r2 & (FIXP-1);
-	if (x+y+z > FIXP*3/2) {
-		x -= FIXP;
-		y -= FIXP;
-		z -= FIXP;
-	}
-#define R 28377
-	if ((uint32_t)(x*x + y*y + z*z) > R*R) {
-		return -1;
-	}
-	if (r2 & FIXP) x *= -1;
-	if (r2 & (2*FIXP)) y *= -1;
-	dest[0] = x * r / R;
-	dest[1] = y * r / R;
-	dest[2] = z * r / R;
-	return r2 / (4*FIXP);
-#undef R
-}
-
 static void populateBlastBits(tskBlastBits *data) {
 	uint32_t seed = data->seed;
 	int64_t r = data->r;
@@ -61,7 +30,7 @@ static void populateBlastBits(tskBlastBits *data) {
 	// Sparks tend to move faster!
 	offset dest;
 	range(i, data->fireCount) {
-		int32_t x = getPt(&seed, dest, r);
+		int32_t x = randBallPt(&seed, dest, r);
 		if (x == -1) continue;
 		tskBlastItem &item = data->bits.add();
 		item.spr_w = 4.0/64;
@@ -71,7 +40,7 @@ static void populateBlastBits(tskBlastBits *data) {
 		range(j, 3) item.v[j] = dest[j] / item.dur + data->vel[j];
 	}
 	range(i, data->smokeCount) {
-		int32_t x = getPt(&seed, dest, r);
+		int32_t x = randBallPt(&seed, dest, r);
 		if (x == -1) continue;
 		tskBlastItem &item = data->bits.add();
 		item.spr_w = 3.0/64;

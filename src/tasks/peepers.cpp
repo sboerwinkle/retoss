@@ -1,8 +1,7 @@
 #include <math.h>
 #include "../util.h"
-
-#include "../matrix.h"
 #include "../gamestate.h"
+#include "../random.h"
 
 #include "../collision.h"
 #include "../game_gamestate.h"
@@ -20,6 +19,17 @@
 // Exceeding this will mean a re-allocation.
 #define PEEPER_COUNT_PAD 5
 #define ACCEL 20
+
+#define SK_RAND_LIMIT 7
+#define SK_POS_DIV 4000
+#define SK_POS_LIMIT 5
+#define SK_VEL_DIV 40
+#define SK_VEL_LIMIT 12
+#define SK_VEL_HORIZ 8
+
+#define IDLE_SK_TIME 4
+
+#define TARGET_RECHECK_TIME 15
 
 // TODO Peepers can probably coast along for several frames at a time while idle,
 //      which means their physics can avoid continuous re-checks in that state
@@ -59,6 +69,7 @@ static char step(gamestate *gs, void *_data) {
 	toCheck.init();
 	range(i, l.num) {
 		taskPeeper *peep = &l[i];
+		memcpy(peep->oldPos, peep->pos, sizeof(offset));
 		peeperBrain(gs, peep);
 		if (peeperPhysics(gs, peep, &toCheck)) {
 			l.quickRmAt(i);
@@ -88,8 +99,7 @@ static char physLe(mover* const &a, mover* const &b) {
 	return a->pos[2] >= b->pos[2];
 }
 
-static void peeperBrain(gamestate *gs, taskPeeper *peep) {
-	player *p = &gs->players[0];
+static void peepSeek(taskPeeper *peep, player *p) {
 	offset pos;
 	offset vel;
 	// We have to use `oldPos`, since the peeper hasn't positioned itself yet :(
@@ -118,15 +128,75 @@ static void peeperBrain(gamestate *gs, taskPeeper *peep) {
 	}
 	// Figure out where we're expected to be at the (approximate) time of impact,
 	// and aim there.
-	range(i, 3) pos[i] += t*vel[i];
-	dist = mag(pos);
-	range(i, 3) peep->vel[i] += pos[i]*ACCEL/dist;
+	range(i, 3) peep->accel[i] = pos[i] + t*vel[i];
+}
+
+static void stationkeep(gamestate *gs, taskPeeper *peep) {
+	offset skPos, skVel;
+	range(i, 3) {
+		skPos[i] =
+			(
+				peep->zeroPos0[i]
+				+ (gs->clock - peep->zeroTime) * peep->zeroVel[i]
+				- peep->oldPos[i]
+			) / SK_POS_DIV;
+		skVel[i] =
+			(
+				peep->zeroVel[i]
+				- peep->vel[i]
+				- SK_VEL_HORIZ * peep->accel[i]
+			) / SK_VEL_DIV;
+	}
+	int64_t pm = mag(skPos);
+	int64_t vm = mag(skVel);
+	/*
+	int64_t sk_m = mag(skGoal);
+	offset skInput;
+	range(i, 3) skInput[i] = -peep->accel[i];
+	if (sk_m) {
+		range(i, 3) skInput[i] += skGoal[i]*(ACCEL*IDLE_SK_TIME)/sk_m;
+	}
+	bound64(skInput, (sk_m*PEEP_SK_LIMIT)/(sk_m+PEEP_SK_LIMIT));
+	*/
+	range(i, 3) {
+		skPos[i] = SK_POS_LIMIT * skPos[i] / (SK_POS_LIMIT + pm);
+		skVel[i] = SK_VEL_LIMIT * skVel[i] / (SK_VEL_LIMIT + vm);
+		peep->accel[i] += skPos[i] + skVel[i];
+	}
+
+	offset perturbation;
+	int32_t result = randBallPt(&peep->seed, perturbation, SK_RAND_LIMIT);
+	if (result >= 0) {
+		range(i, 3) peep->accel[i] += perturbation[i];
+	}
+
+	// We let peepers save the accleration for bursts here.
+	// Means we can be more expressive with our SK vectors
+	// (since they have overall larger magnitudes),
+	// and may in the future also support a small
+	// optimization for collision-checking.
+	bound64(peep->accel, ACCEL*IDLE_SK_TIME);
+	range(i, 3) peep->vel[i] += peep->accel[i];
+}
+
+static void peeperBrain(gamestate *gs, taskPeeper *peep) {
+	if (peep->target == -1) {
+		// TODO: Make sure to reset cooldown when state changes!
+		peep->actCooldown++;
+		if (peep->actCooldown >= IDLE_SK_TIME) {
+			peep->actCooldown = 0;
+			stationkeep(gs, peep);
+		}
+	} else {
+		peepSeek(peep, &gs->players[peep->target]);
+		bound64(peep->accel, ACCEL);
+		range(i, 3) peep->vel[i] += peep->accel[i];
+	}
 }
 
 static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toCheck) {
 	list<mover*> &toCheck = *_toCheck;
 
-	memcpy(peep->oldPos, peep->pos, sizeof(offset));
 	range(i, 3) {
 		peep->pos[i] += peep->vel[i];
 	}
@@ -181,6 +251,16 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 		}
 		int64_t normalForce = -dot(contactVel, forceDir);
 		if (normalForce <= 0) continue;
+		if (type != T_PLAYER) {
+			// We hit a solid thing, set new SK parameters to hover a little distance off the surface.
+			peep->zeroTime = gs->clock+1;
+			range(i, 3) {
+				peep->zeroPos0[i] = dest[i] + forceDir[i] * 2000 / FIXP;
+				// We don't use `contactVel` here because it might be spinning,
+				// and we don't want to go flying off.
+				peep->zeroVel[i] = other->pos[i] - other->oldPos[i];
+			}
+		}
 		// Not sure how physically realistic this is.
 		// It's also completely different from how grenades bounce
 		// (which is exponential decay, not linear).
@@ -206,8 +286,15 @@ static char trans(gamestate *gs, void **ptr) {
 		taskPeeper *peep = &data->l[i];
 		transMover(peep, T_PEEP);
 		transOffset(peep->vel);
+		transOffset(peep->zeroPos0);
+		transOffset(peep->zeroVel);
+		trans32(&peep->zeroTime);
 		trans8(&peep->team);
 		trans8(&peep->hp);
+		trans8(&peep->target);
+		trans8(&peep->actCooldown);
+		transOffset(peep->accel);
+		trans32(&peep->seed);
 	}
 
 	return 0;
@@ -277,11 +364,15 @@ static void draw(void *_data, int32_t now) {
 	// Not sure if re-looping this data (bad memory access pattern)
 	// is worth saving the extra GL Uniform writes. Oh well.
 	selectPaneSprite(TEX_PEEP, 0.0/64, 32.0/64, 16.0/64, r);
-	// Eventually they will actually look different directions lol
-	float facing[3] = {1, 0, 0};
+	float facing[3];
 	offset p1, p2;
 	range(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
+
+		// Type conversion here
+		range(j, 3) facing[j] = peep->accel[j];
+		norm_zeroSafe(facing);
+
 		// Doing this math twice is inefficient, could maybe add an offset to `drawPane` if this is a common pattern.
 		range(j, 3) {
 			p1[j] = peep->oldPos[j] + (int64_t)(facing[j]*RADIUS);
@@ -293,7 +384,8 @@ static void draw(void *_data, int32_t now) {
 	resetAfterBillboards();
 }
 
-void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent, char team) {
+// Called during a tick before `tasks/peepers`.
+void taskPeepers_add(gamestate *gs, offset p0, offset vel, box *parent, char team) {
 	void **tmp = singletonTaskEnd(gs, TSK_PEEPERS);
 	taskPeeperData *tsk;
 	if (*tmp == NULL) {
@@ -315,12 +407,23 @@ void taskPeepers_add(gamestate *gs, offset p1, offset vel, box *parent, char tea
 	range(i, 3) {
 		peep->oldPos[i] = -1;
 	}
-	memcpy(peep->pos, p1, sizeof(offset));
-	memcpy(peep->vel, vel, sizeof(offset));
-
+	// Since we assume `tasks/peepers` is still yet to run,
+	// we put `p0` in the `pos1` slot, and it will get moved.
+	memcpy(peep->pos, p0, sizeof(offset));
 	peep->type = T_PEEP;
+
+	memcpy(peep->vel, vel, sizeof(offset));
+	memset(peep->accel, 0, sizeof(offset));
+
+	memcpy(peep->zeroPos0, p0, sizeof(offset));
+	memcpy(peep->zeroVel, vel, sizeof(offset));
+	peep->zeroTime = gs->clock;
+
 	peep->team = team;
 	peep->hp = 4;
+	peep->target = -1;
+	peep->seed = splitmix32(&gs->seed);
+	peep->actCooldown = splitmix32(&peep->seed) % IDLE_SK_TIME;
 
 	// a dead box with the right parent
 	peep->b = velbox_alloc();

@@ -1,9 +1,9 @@
 #include "util.h"
 
+#include "gamestate.h"
 #include "random.h"
 #include "serialize.h"
 
-#include "gamestate.h"
 #include "game_graphics.h"
 
 #include "constel.h"
