@@ -29,7 +29,7 @@ static mover *checkShot(box *queryArea, unitvec const look, int64_t *shotOrigin,
 		result = bcast(time, look, shotOrigin);
 		// For now, grenades and rockets can't be told apart and have different structures,
 		// so we can't really shoot them even if we wanted to.
-	} while (result == srcMover || (result && (result->type & T_PROJ)));
+	} while (result == srcMover || (result && (result->type & T_MASK) == T_PROJ));
 	if (!result) {
 		*time = limit;
 	} else if (limit.lt(*time)) {

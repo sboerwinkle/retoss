@@ -1,9 +1,17 @@
 struct taskPeeper : disc {
 	offset vel;
 	offset accel;
+	// These are for station-keeping while idle.
 	offset zeroPos0;
 	offset zeroVel;
 	int32_t zeroTime;
+	// We need a separate set for pursuit (we don't want to re-scan every frame...)
+	// Can't be the same set as the idle set, b/c we need to revert to idle if
+	// we lose them.
+	offset targetPos;
+	offset targetVel;
+	// Don't need `targetTime`, it will be implicit from `actCooldown`
+	// (since it controls re-scans during pursuit).
 	char team;
 	char hp;
 	char target;

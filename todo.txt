@@ -5,10 +5,10 @@
 	- Death sound effects
 	- Idle sound effects
 	- Bob, render halo
-	- Bounce off surfaces, brownian motion
+	. Bounce off surfaces, brownian motion
 	. Damage + launch on contact
 		reverse / "vacuum" launch? Might be more hazardous
-	- Periodically check for nearby surfaces
+	! Periodically check for nearby surfaces
 		Try to remain within a certain relative speed
 		If lost, try to return somehow (check larger area? Remember last seen surface?)
 			"lost" logic should account for "over-shot target" scenario
@@ -17,15 +17,16 @@
 	- Despawn if lost for too long
 	- Grenades bounce off peepers
 	- Raycast to players (rifle range?) and alert
-		- cast, change states
+		. cast, change states
 			Alerted enemies only raycast their target, and more aggressively
-		- un-alert if they can't re-aquire
-		- cast only periodically, with delay, from rootState
+		. un-alert if they can't re-aquire
+		. cast only periodically, with delay, from rootState
 		- Cast to random point on target when searching
 			If a corner is peeking out, there is a small but non-zero chance to be seen.
 	- Alert enemy appearance
-		red iris, should pulse and/or waver some
-	- Alert enemies accelerate towards you
+		. red iris
+		- should pulse and/or waver some
+	. Alert enemies accelerate towards you
 		Aim math!
 		Moved this to notes/aim_math.txt, which I'm not going to check in.
 		It was really bad, basically I'm going to have to take a shortcut
@@ -79,9 +80,8 @@
 	. Probably move `rot`/`oldRot` to solid with this
 . Get rid of `selection`
 . Fix spinny blast particles near vertical
-- DIV macro for (x+FIXP/2)>>FIXP_BITS
-	Start w/ "slow" iquat math, verify no negative impact
-	Maybe add more places?
+! DIV macro for (x+FIXP/2)>>FIXP_BITS
+	Has a (very small) positive bias, unacceptable.
 - Centralize common tool UI logic
 - player look vec helper method
 . Tweak to vertical jumps
