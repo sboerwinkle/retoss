@@ -291,15 +291,9 @@ int64_t collide_sphere(offset const p1, offset const p2, int64_t radius, mover *
 		v2[i] = m->pos[i] - p2[i];
 		delta[i] = v1[i] - v2[i];
 	}
+	// `dir` will be <0> if `delta` is, but `raycast_sphere` can handle that.
 	unitvec dir;
-	int64_t mg = mag(delta);
-
-	// raycast_sphere will handle a zero `dir` gracefully
-	if (!mg) mg = 1;
-
-	range(i, 3) {
-		dir[i] = delta[i] * FIXP / mg;
-	}
+	int64_t mg = getUnitvec(dir, delta);
 
 	int64_t dist = raycast_sphere(v1, dir, radius);
 
@@ -309,14 +303,12 @@ int64_t collide_sphere(offset const p1, offset const p2, int64_t radius, mover *
 		// Update v1 to be our offset from sphere at time of collision
 		range(i, 3) v1[i] = dir[i]*dist/FIXP - v1[i];
 
-		// `mg` will usually be `radius` (or close),
+		// `v1` should have nearly `radius` magnitude,
 		// but not if we start out inside.
 		// Also not sure how far I trust fixed point math lol,
-		// so for now we'll re-calculate it here for all cases.
-		mg = mag(v1);
-		if (!mg) mg = 1;
+		// so for now we use the full `getUnitvec` for all cases.
+		getUnitvec(forceDir_out, v1);
 
-		range(i, 3) forceDir_out[i] = v1[i] * FIXP / mg;
 		int64_t result = radius + dot(v2, forceDir_out);
 		// Like `collide_check`, we do not register a collision if started inside and left.
 		if (result >= 0) return result;

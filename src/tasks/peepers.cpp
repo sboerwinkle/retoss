@@ -106,19 +106,11 @@ static void setTargetParams(taskPeeper *peep, player *p) {
 	range(i, 3) peep->targetVel[i] = p->pos[i] - p->oldPos[i];
 }
 
-static char scanSingle(box *scanParent, taskPeeper *peep, player *p, fraction *time) {
-	if (!p->alive || p->team == peep->team) return 0;
-
-	offset dx;
-	range(i, 3) dx[i] = p->oldPos[i] - peep->oldPos[i];
-	int64_t m = mag(dx);
-	unitvec look;
-	range(i, 3) look[i] = dx[i]*FIXP/m;
-
-	bcast_start(scanParent, look, peep->oldPos);
+static mover* scanSingle(box *scanParent, taskPeeper *peep, unitvec const dir, fraction *time) {
+	bcast_start(scanParent, dir, peep->oldPos);
 	mover *result;
 	do {
-		result = bcast(time, look, peep->oldPos);
+		result = bcast(time, dir, peep->oldPos);
 	} while (
 		result
 		&& (
@@ -131,32 +123,37 @@ static char scanSingle(box *scanParent, taskPeeper *peep, player *p, fraction *t
 		)
 	);
 
-	return result == p;
+	return result;
 }
 
-static char scanSingle(taskPeeper *peep, player *p) {
-	box *scanParent = velbox_findParent(peep->b->parent, peep->oldPos, peep->vel, VISION);
-	fraction time;
-	return scanSingle(scanParent, peep, p, &time)
-		&& time.numer*FIXP < VISION*time.denom;
+static char validTarget(taskPeeper *peep, mover *m) {
+	return m && (m->type & T_MASK) == T_PLAYER && ((player*)m)->team != peep->team;
 }
 
 static void targetScan(gamestate *gs, taskPeeper *peep) {
 	box *scanParent = velbox_findParent(peep->b->parent, peep->oldPos, peep->vel, VISION);
 	fraction best = {.numer=VISION, .denom=FIXP};
 	fraction test;
-	int bestIx = -1;
-	range(i, gs->players.num) {
-		player *p = &gs->players[i];
-		if (scanSingle(scanParent, peep, p, &test) && test.lt(best)) {
+	player *bestTarget = NULL;
+	range(ix, gs->players.num) {
+		player *p = &gs->players[ix];
+		if (!p->alive || p->team == peep->team) continue;
+		offset dx;
+		range(i, 3) dx[i] = p->oldPos[i] - peep->oldPos[i];
+		unitvec dir;
+		getUnitvec(dir, dx);
+
+		// In weird situations this could be != p
+		mover *result = scanSingle(scanParent, peep, dir, &test);
+		if (validTarget(peep, result) && test.lt(best)) {
 			best = test;
-			bestIx = i;
+			bestTarget = (player*)result;
 		}
 	}
 
-	if (bestIx != -1) {
-		peep->target = bestIx;
-		setTargetParams(peep, &gs->players[bestIx]);
+	if (bestTarget) {
+		peep->target = 1;
+		setTargetParams(peep, bestTarget);
 	}
 }
 
@@ -170,23 +167,56 @@ static char physLe(mover* const &a, mover* const &b) {
 
 static void peepSeek(gamestate *gs, taskPeeper *peep) {
 	peep->actCooldown++;
+
+	offset pos;
+	range(i, 3) {
+		pos[i] = peep->targetPos[i] + peep->targetVel[i]*peep->actCooldown - peep->oldPos[i];
+	}
+
 	if (peep->actCooldown >= ACTIVE_RECHECK_TIME) {
 		peep->actCooldown = 0;
-		player *p = &gs->players[peep->target];
-		if (scanSingle(peep, p)) {
-			setTargetParams(peep, p);
+
+		unitvec dir;
+		getUnitvec(dir, pos);
+		box *scanParent = velbox_findParent(peep->b->parent, peep->oldPos, peep->vel, VISION);
+		// Todo stop calling this `time`, it's a weird distance dammit
+		fraction time;
+		mover *subj = scanSingle(scanParent, peep, dir, &time);
+		if (time.numer*FIXP >= VISION*time.denom) subj = NULL;
+
+		if (validTarget(peep, subj)) {
+			setTargetParams(peep, (player*)subj);
+			// We calculated `pos` once earlier for aiming,
+			// but we know better values now.
+			range(i, 3) pos[i] = peep->targetPos[i] - peep->oldPos[i];
 		} else {
+			// Set stationkeeping params to whatever we saw instead,
+			// maybe the player is nearby.
+			// (This could also be way in the distance if the player
+			//  juked us instead of hiding,  but oh well!)
+			// `scanSingle` doesn't return T_PEEP or T_PROJ,
+			// so we just have to rule out `T_PLAYER`.
+			// (could still have failed `validTarget` if on our team)
+			if (subj && (subj->type & T_MASK) != T_PLAYER) {
+				peep->zeroTime = gs->clock;
+				range(i, 3) {
+					peep->zeroVel[i] = subj->pos[i] - subj->oldPos[i];
+					peep->zeroPos0[i] = peep->oldPos[i] + dir[i] * time.numer / time.denom;
+				}
+			}
 			peep->target = -1;
+			// When we switch to stationkeeping,
+			// the interpretation of `peep->accel` changes,
+			// effectively dividing our active thrust by IDLE_SK_TIME.
+			// This is fine, given the context of what's going on!
+			// In seek mode, we replace `peep->accel` each frame,
+			// so the reverse isn't a problem.
 			return;
 		}
 	}
 
-	offset pos;
 	offset vel;
-	// We have to use `oldPos`, since the peeper hasn't positioned itself yet :(
-	// Could also do it after physics, I guess that would be fine.
 	range(i, 3) {
-		pos[i] = peep->targetPos[i] + peep->targetVel[i]*peep->actCooldown - peep->oldPos[i];
 		vel[i] = peep->targetVel[i] - peep->vel[i];
 	}
 	int64_t dist = mag(pos);
@@ -276,6 +306,8 @@ static void stationkeep(gamestate *gs, taskPeeper *peep) {
 }
 
 static void peeperBrain(gamestate *gs, taskPeeper *peep) {
+	// TODO: After reworking some stuff, `peep->target` is basically a boolean.
+	//       Fix name, cleanup, etc
 	if (peep->target == -1) {
 		stationkeep(gs, peep);
 	} else {

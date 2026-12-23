@@ -32,6 +32,8 @@ struct fraction {
 	char lt(fraction const &other) const;
 };
 
+extern int64_t getUnitvec(unitvec out, offset const in);
+
 extern void norm_zeroSafe(float v[3]);
 extern void vec_norm(unitvec v);
 extern void quat_norm(quat t);

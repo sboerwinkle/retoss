@@ -10,6 +10,13 @@
 
 #include "matrix.h"
 
+int64_t getUnitvec(unitvec out, offset const in) {
+	int64_t m = mag(in);
+	if (!m) m = 1;
+	range(i, 3) out[i] = in[i]*FIXP/m;
+	return m;
+}
+
 void norm_zeroSafe(float v[3]) {
 	float m = sqrtf(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
 	if (!m) {

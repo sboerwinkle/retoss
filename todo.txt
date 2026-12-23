@@ -83,6 +83,7 @@
 . Fix spinny blast particles near vertical
 ! DIV macro for (x+FIXP/2)>>FIXP_BITS
 	Has a (very small) positive bias, unacceptable.
+	Or is it? Maybe revisit if math becomes noticable in performance.
 - Centralize common tool UI logic
 - player look vec helper method
 . Tweak to vertical jumps
