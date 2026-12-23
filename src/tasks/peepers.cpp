@@ -15,6 +15,7 @@
 
 #define RADIUS 800
 #define LAUNCH 800
+#define MAX_HP 3
 // How many might be added during forward simulation?
 // Controls the padding on list allocations.
 // Exceeding this will mean a re-allocation.
@@ -57,7 +58,7 @@ static void putVb(taskPeeper *peep, box *guess) {
 
 static void hitPlayer(gamestate *gs, taskPeeper *peep, mover *p2) {
 	player* p = (player*)p2;
-	player_hit(gs, gs->clock+1, p, 3);
+	player_hit(gs, gs->clock+1, p, peep->hp);
 	offset l;
 	range(i, 3) l[i] = peep->pos[i] - p->pos[i];
 	// Probably overkill but oh well
@@ -447,7 +448,7 @@ static void draw(void *_data, int32_t now) {
 
 	range(i, data->l.num) {
 		taskPeeper *peep = &data->l[i];
-		tint(1, 0, 0, 0.6*(4-peep->hp)/3);
+		tint(1, 0, 0, 0.6*(MAX_HP-peep->hp)/(MAX_HP-1));
 		drawBillboard(peep->oldPos, peep->pos, TEX_PEEP, 0.0/64, 48.0/64, 16.0/64, RADIUS);
 		tint(0,0,0,0);
 
@@ -505,7 +506,7 @@ void taskPeepers_add(gamestate *gs, offset p0, offset vel, box *parent, char tea
 	peep->zeroTime = gs->clock;
 
 	peep->team = team;
-	peep->hp = 4;
+	peep->hp = MAX_HP;
 	peep->target = -1;
 	peep->seed = splitmix32(&gs->seed);
 	peep->actCooldown = splitmix32(&peep->seed) % (IDLE_SK_TIME * IDLE_RECHECK_ITERS);
