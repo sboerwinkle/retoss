@@ -75,8 +75,8 @@ static void destroy(void *data) {
 	// no op, `data` belongs to someone else
 }
 
-void taskGunGame_create(gamestate *gs, u8 maxScore, u8 step, u8 start) {
-	taskStock_create(gs, maxScore, step, start);
+void taskGunGame_create(gamestate *gs, u8 maxScore, u8 step, u8 start, u8 teams) {
+	taskStock_create(gs, maxScore, step, start, teams);
 
 	taskInstance *existingInst = findTaskStart(gs, TSK_STOCK);
 	if (existingInst == NULL) {

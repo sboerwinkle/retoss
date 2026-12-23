@@ -1220,7 +1220,9 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		getNum(&pos, &step);
 		int32_t start = step;
 		getNum(&pos, &start);
-		taskStock_create(gs, num, step, start);
+		int32_t teams = 0;
+		getNum(&pos, &teams);
+		taskStock_create(gs, num, step, start, teams);
 	} else if (isCmd(str, "/gungame")) {
 		char const *pos = str+8;
 		int32_t num = 5;
@@ -1229,7 +1231,9 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		getNum(&pos, &step);
 		int32_t start = step;
 		getNum(&pos, &start);
-		taskGunGame_create(gs, num, step, start);
+		int32_t teams = 0;
+		getNum(&pos, &teams);
+		taskGunGame_create(gs, num, step, start, teams);
 	} else if (isCmd(str, "/shuffle")) {
 		uint32_t count = gs->players.num;
 		uint32_t blueCount = count/2;

@@ -117,7 +117,13 @@ static void handleNewPlayers(gamestate *gs, taskStockData *data) {
 		pl->deaths = 0;
 		pl->timer = p->alive ? TIMER_ALIVE : 0;
 
-		p->team = 10+i;
+		if (data->teams == 0) {
+			p->team = 10+i;
+		} else if (data->teams < 255) {
+			p->team = i % data->teams;
+		}
+		// Else, leave team alone
+
 		redoSkin(p);
 	}
 }
@@ -181,6 +187,7 @@ static char trans(gamestate *gs, void **ptr) {
 	trans8(&data->step);
 	trans8(&data->start);
 	trans8(&data->spawnIx);
+	trans8(&data->teams);
 
 	transItemCount(&data->players);
 	range(i, data->players.num) {
@@ -210,6 +217,7 @@ static void copy(void **to, void *from) {
 	dest->step = src->step;
 	dest->start = src->start;
 	dest->spawnIx = src->spawnIx;
+	dest->teams = src->teams;
 	dest->players.init(src->players);
 	dest->spawns.init(src->spawns);
 }
@@ -221,7 +229,7 @@ static void destroy(void *_data) {
 	delete data;
 }
 
-void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start) {
+void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start, u8 teams) {
 	taskStockData *data;
 	taskInstance *existingInst;
 
@@ -244,6 +252,7 @@ void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start) {
 	data->nextLife = data->start = start;
 	if (!start) data->nextLife = 255;
 	data->spawnIx = 0;
+	data->teams = teams;
 	data->players.init();
 
 
