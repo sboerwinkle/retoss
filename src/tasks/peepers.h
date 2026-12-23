@@ -36,5 +36,6 @@ extern void taskPeepers_hit(mover *m, int dmg);
 
 // Called during a tick before `tasks/peepers`.
 extern void taskPeepers_add(gamestate *gs, offset p0, offset vel, box *parent, char team);
+extern void taskPeepers_wave(gamestate *gs, offset const origin, int num);
 
 extern void taskPeepers_define(taskDefn *d);

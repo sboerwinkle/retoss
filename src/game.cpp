@@ -1260,6 +1260,25 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 			teamsPool.quickRmAt(ix);
 		}
 		teamsPool.destroy();
+	} else if (isCmd(str, "/peep_wave")) {
+		// We do a bunch of random sampling for the spawning,
+		// which could be slow.
+		if (isReal) {
+			char const *pos = str+10;
+			int32_t peepCount = 10;
+			getNum(&pos, &peepCount);
+			// TODO: I still need to get this clock shit sorted out :(
+			//       For now, this code runs *before* we advance the clock,
+			//       while the function to add a peeper assumes it is
+			//       caused by a tool (which runs *after* we advance the clock),
+			//       so we fuck with the clock a bit.
+			//       I had to check this was safe, and it is.
+			//       Actually it winds up not mattering at all in this case since
+			//       we give them a 0 starting vel, but it's the principle of the matter!
+			gs->clock++;
+			taskPeepers_wave(gs, p->pos, peepCount);
+			gs->clock--;
+		}
 	} else if (isCmd(str, "/lv_tdm1")) {
 		if (isReal) {
 			lv_tdm1(gs);

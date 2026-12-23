@@ -573,7 +573,7 @@ static void writeQueryResults_ts(box *b, box *target, list<LEAF*> *results, TIME
 	}
 }
 
-static void buildThing(box *thing, INT const pos[DIMS], INT vel[DIMS], INT r, TIME now) {
+static void buildThing(box *thing, INT const pos[DIMS], INT const vel[DIMS], INT r, TIME now) {
 	thing->r = r;
 	thing->start = now;
 	thing->end = now+1;
@@ -581,7 +581,7 @@ static void buildThing(box *thing, INT const pos[DIMS], INT vel[DIMS], INT r, TI
 	memcpy(thing->vel, vel, sizeof(thing->vel));
 }
 
-box* velbox_findParent(box *guess, INT pos[DIMS], INT vel[DIMS], INT r) {
+box* velbox_findParent(box *guess, INT const pos[DIMS], INT const vel[DIMS], INT r) {
 	box thing;
 	buildThing(&thing, pos, vel, r, vb_now);
 	// Verified that `findParent` (and downstream methods) do not need more

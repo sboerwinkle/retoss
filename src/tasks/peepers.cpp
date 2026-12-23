@@ -516,6 +516,35 @@ void taskPeepers_add(gamestate *gs, offset p0, offset vel, box *parent, char tea
 	peep->b->parent = parent;
 }
 
+extern void taskPeepers_wave(gamestate *gs, offset const origin, int num) {
+	static const int64_t R_OUTER = 100'000;
+	static const int64_t R_INNER = 10'000;
+	static const int64_t SIZE = R_OUTER - R_INNER;
+	offset vel = {0};
+	box *parent = velbox_findParent(gs->vb_root, origin, vel, R_OUTER);
+	while (num-- > 0) {
+		// To reduce the number of times we have to sample,
+		// we start with a sphere and then push all sampled points out by R_INNER
+		// to get the "thick dome" shape we want.
+		// I realized that this will mess with the density, but having a lower density
+		// on the inner portion of the dome is probably desirable anyway!
+		offset d = {0};
+		int count = 0;
+		while (randBallPt(&gs->seed, d, SIZE) < 0 && count++ < 100);
+		// Mirror bottom half of sphere up, to get our dome
+		d[2] = labs(d[2]);
+
+		int64_t m = mag(d);
+		if (!m) {
+			m = 1;
+			d[0] = 1;
+		}
+		range(i, 3) d[i] += R_INNER*d[i]/m + origin[i];
+
+		taskPeepers_add(gs, d, vel, parent, -2);
+	}
+}
+
 void taskPeepers_define(taskDefn *d) {
 	d->step = &step;
 	d->trans = &trans;
