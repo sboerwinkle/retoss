@@ -1235,19 +1235,31 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		getNum(&pos, &teams);
 		taskGunGame_create(gs, num, step, start, teams);
 	} else if (isCmd(str, "/shuffle")) {
-		uint32_t count = gs->players.num;
-		uint32_t blueCount = count/2;
+		char const *pos = str+8;
+		int32_t numTeams = -1;
+		getNum(&pos, &numTeams);
+
+		list<u8> teamsPool;
+		teamsPool.init(gs->players.num);
+		teamsPool.num = gs->players.num;
+		if (numTeams > 0) {
+			range(i, teamsPool.num) teamsPool[i] = i % numTeams;
+		} else {
+			range(i, teamsPool.num) teamsPool[i] = gs->players[i].team;
+		}
+
 		uint32_t seed = gs->clock;
 		rangeconst(i, gs->players.num) {
-			u8 team = (splitmix32(&seed) % count) < blueCount;
-			if (team) blueCount--;
-			count--;
+			int32_t ix = splitmix32(&seed) % teamsPool.num;
 
 			player *p2 = &gs->players[i];
-			p2->team = team;
+			p2->team = teamsPool[ix];
 			p2->pos[2] += PLAYER_SHAPE_RADIUS / 2;
 			redoSkin(p2);
+
+			teamsPool.quickRmAt(ix);
 		}
+		teamsPool.destroy();
 	} else if (isCmd(str, "/lv_tdm1")) {
 		if (isReal) {
 			lv_tdm1(gs);
