@@ -130,22 +130,26 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 	rangeconst(iter, toCheck.num) {
 		mover *other = toCheck[iter];
 		int32_t type = other->type & T_MASK;
+		int64_t dist;
 		if (type == T_PROJ) {
 			// Don't collide with rockets or grenades
 			continue;
 		}
 		if (type == T_PEEP) {
-			// TODO: Grenades bouncing off peeps would more
-			//       consistently knock them away
-			continue;
-		}
-		if (type && type != T_PLAYER) {
+			dist = collide_sphere(nade->oldPos, dest, RADIUS + other->b->r, other, forceDir, &time);
+
+			// We could early-exit here if `!dist` to save computing `contactVel`, I guess.
+			// Here we respect the somewhat odd convention set by `collide_check`,
+			// since we're upstream of the same logic as it is.
+			range(i, 3) contactVel[i] = other->oldPos[i] - other->pos[i];
+		} else if (type && type != T_PLAYER) {
 			printf("tasks/grenades: bad type 0x%X\n", type);
 			continue;
+		} else {
+			solid *s = (solid*) other;
+			dist = collide_check(nade->oldPos, dest, RADIUS, s, forceDir, contactVel, &time);
 		}
-		solid *s = (solid*) other;
 
-		int64_t dist = collide_check(nade->oldPos, dest, RADIUS, s, forceDir, contactVel, &time);
 		if (!dist) continue;
 		range(i, 3) contactVel[i] += nade->vel[i];
 		range(i, 3) dest[i] += forceDir[i] * dist / FIXP;

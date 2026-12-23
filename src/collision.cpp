@@ -280,7 +280,10 @@ foundSampleNorm:;
 	return dist;
 }
 
-char collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, int32_t *time) {
+static int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius);
+
+// Note that in edge cases, forceDir_out may be zero.
+int64_t collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, unitvec forceDir_out, int32_t *time) {
 	offset v1, v2;
 	offset delta;
 	range(i, 3) {
@@ -290,6 +293,10 @@ char collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, 
 	}
 	unitvec dir;
 	int64_t mg = mag(delta);
+
+	// raycast_sphere will handle a zero `dir` gracefully
+	if (!mg) mg = 1;
+
 	range(i, 3) {
 		dir[i] = delta[i] * FIXP / mg;
 	}
@@ -298,7 +305,21 @@ char collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, 
 
 	if (dist >= 0 && dist <= mg) {
 		*time = dist * FIXP / mg;
-		return 1;
+
+		// Update v1 to be our offset from sphere at time of collision
+		range(i, 3) v1[i] = dir[i]*dist/FIXP - v1[i];
+
+		// `mg` will usually be `radius` (or close),
+		// but not if we start out inside.
+		// Also not sure how far I trust fixed point math lol,
+		// so for now we'll re-calculate it here for all cases.
+		mg = mag(v1);
+		if (!mg) mg = 1;
+
+		range(i, 3) forceDir_out[i] = v1[i] * FIXP / mg;
+		int64_t result = radius + dot(v2, forceDir_out);
+		// Like `collide_check`, we do not register a collision if started inside and left.
+		if (result >= 0) return result;
 	}
 	return 0;
 }
@@ -306,9 +327,12 @@ char collide_sphere(offset const p1, offset const p2, int64_t radius, mover *m, 
 // Todo: This currently uses something that isn't quite a sphere
 //       (A cone, with the point facing opposite to `dir`).
 //       We'd have to think about squaring `radius` to get a proper (half) sphere.
-int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius) {
+static int64_t raycast_sphere(offset const pos, unitvec const dir, int64_t radius) {
 	int64_t x = dot(pos, dir);
-	if (x < 0) return -1;
+
+	// In this case we're moving away, so we just test the starting point.
+	if (x < 0) x = 0;
+
 	offset p;
 	range(i, 3) {
 		p[i] = pos[i] - x * dir[i] / FIXP;

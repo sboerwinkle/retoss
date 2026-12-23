@@ -91,8 +91,8 @@ static char step(gamestate *gs, void *_data) {
 		int32_t type = other->type & T_MASK;
 		int32_t time;
 		if (type == T_PROJ || type == T_PEEP) {
-			char hit = collide_sphere(data->oldPos, data->pos, RADIUS + other->b->r, other, &time);
-			if (hit && time < bestTime) {
+			int64_t dist = collide_sphere(data->oldPos, data->pos, RADIUS + other->b->r, other, forceDir, &time);
+			if (dist && time < bestTime) {
 				best = other;
 				bestTime = time;
 			}
