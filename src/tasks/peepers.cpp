@@ -231,7 +231,7 @@ static void peepSeek(gamestate *gs, taskPeeper *peep) {
 	dist = dist*2/ACCEL;
 	spd = spd/ACCEL;
 	int64_t t;
-	if (spd < (1<<25) && dist < (1L<<50)) {
+	if (spd < (1<<25) && dist < (((int64_t)1L)<<50)) {
 		t = spd + sqrt(spd*spd+dist);
 	} else {
 		t = spd*2 >= 0 ? spd*2 : 0;
