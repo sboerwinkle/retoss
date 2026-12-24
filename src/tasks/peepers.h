@@ -22,13 +22,6 @@ struct taskPeeperData {
 	list<taskPeeper> l;
 };
 
-extern int32_t PEEP_RAND_LIMIT;
-extern int32_t SK_POS_DIV, SK_POS_LIMIT;
-extern int32_t SK_VEL_DIV, SK_VEL_LIMIT;
-extern int32_t SK_VEL_HORIZ;
-extern int32_t PEEP_HIT_SLIDE;
-extern int32_t PEEP_HIT_BOOST;
-
 extern void taskPeepers_clear(void *_data);
 extern void taskPeepers_clear2(void *_data);
 

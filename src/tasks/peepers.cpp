@@ -22,12 +22,15 @@
 #define PEEPER_COUNT_PAD 5
 #define ACCEL 20
 
-#define SK_RAND_LIMIT 7
-#define SK_POS_DIV 4000
-#define SK_POS_LIMIT 5
-#define SK_VEL_DIV 40
-#define SK_VEL_LIMIT 12
-#define SK_VEL_HORIZ 8
+static const int32_t SK_RAND_LIMIT=7;
+static const int32_t SK_LIMIT=4;
+// Basically a velocity??
+static const int32_t SK_THRESH=400;
+static const int32_t SK_HORIZ=80;
+static const int32_t SK_RETURN_TIME=90;
+
+// Used for debug testing
+//int32_t bumpx=300'000, bumpv=1'000;
 
 // Peeper vision range is comically large, but not too too big (compared to int64_t)
 // so that the `bcast` functions don't get cranky.
@@ -258,37 +261,24 @@ static void stationkeep(gamestate *gs, taskPeeper *peep) {
 		targetScan(gs, peep);
 	}
 
-	offset skPos, skVel;
+	offset predPos, predVel;
 	range(i, 3) {
-		skPos[i] =
-			(
-				peep->zeroPos0[i]
-				+ (gs->clock - peep->zeroTime) * peep->zeroVel[i]
-				- peep->oldPos[i]
-			) / SK_POS_DIV;
-		skVel[i] =
-			(
-				peep->zeroVel[i]
-				- peep->vel[i]
-				- SK_VEL_HORIZ * peep->accel[i]
-			) / SK_VEL_DIV;
+		predPos[i] = peep->oldPos[i] + SK_HORIZ*peep->vel[i] + IDLE_SK_TIME * peep->accel[i] * (SK_HORIZ/IDLE_SK_TIME) * (SK_HORIZ/IDLE_SK_TIME + 1) / 2 - peep->zeroPos0[i] - (gs->clock - peep->zeroTime + SK_HORIZ)*peep->zeroVel[i];
+		predVel[i] = peep->vel[i] + (SK_HORIZ/IDLE_SK_TIME)*peep->accel[i] - peep->zeroVel[i];
 	}
-	int64_t pm = mag(skPos);
-	int64_t vm = mag(skVel);
-	/*
-	int64_t sk_m = mag(skGoal);
-	offset skInput;
-	range(i, 3) skInput[i] = -peep->accel[i];
-	if (sk_m) {
-		range(i, 3) skInput[i] += skGoal[i]*(ACCEL*IDLE_SK_TIME)/sk_m;
-	}
-	bound64(skInput, (sk_m*PEEP_SK_LIMIT)/(sk_m+PEEP_SK_LIMIT));
-	*/
+
+	offset err;
 	range(i, 3) {
-		skPos[i] = SK_POS_LIMIT * skPos[i] / (SK_POS_LIMIT + pm);
-		skVel[i] = SK_VEL_LIMIT * skVel[i] / (SK_VEL_LIMIT + vm);
-		peep->accel[i] += skPos[i] + skVel[i];
+		err[i] = (predPos[i] / -SK_RETURN_TIME - predVel[i]);
 	}
+	unitvec errDir;
+	int64_t m = getUnitvec(errDir, err);
+	if (m > SK_THRESH) {
+		range(i, 3) {
+			peep->accel[i] += SK_LIMIT * errDir[i] / FIXP;
+		}
+	}
+
 
 	offset perturbation;
 	int32_t result = randBallPt(&peep->seed, perturbation, SK_RAND_LIMIT);
@@ -471,6 +461,12 @@ void taskPeepers_clear2(void *_data) {
 }
 
 extern void taskPeepers_hit(mover *m, int dmg) {
+	/*
+	m->pos[0] += bumpx;
+	((taskPeeper*)m)->vel[0] = 0;
+	((taskPeeper*)m)->vel[1] = bumpv;
+	((taskPeeper*)m)->vel[2] = 0;
+	*/
 	((taskPeeper*)m)->hp -= dmg;
 }
 
