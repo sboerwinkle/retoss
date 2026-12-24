@@ -58,7 +58,7 @@ static void putVb(taskPeeper *peep, box *guess) {
 
 static void hitPlayer(gamestate *gs, taskPeeper *peep, mover *p2) {
 	player* p = (player*)p2;
-	player_hit(gs, gs->clock+1, p, peep->hp);
+	player_hit(gs, gs->clock+1, p, 3);
 	offset l;
 	range(i, 3) l[i] = peep->pos[i] - p->pos[i];
 	// Probably overkill but oh well
@@ -386,7 +386,8 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 		// It's also completely different from how grenades bounce
 		// (which is exponential decay, not linear).
 		// I'm just doing it this way b/c I want to lol
-		if (normalForce > 200) normalForce += normalForce - 200;
+		// Update: "realism" out the door, hunting peepers suppress bounciness by force of will
+		if (peep->target == -1 && normalForce > 200) normalForce += normalForce - 200;
 		range(i, 3) peep->vel[i] += normalForce * forceDir[i] / FIXP;
 		// Not sure if I want any sort of friction, for now I just don't do it.
 	}
