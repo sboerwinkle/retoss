@@ -17,7 +17,7 @@ if [ 0 -ne $? ]; then exit; fi;
 # `-ldl` is included again since I also use it myself, separate from GLFW3.
 DL_STUFF="-rdynamic -ldl"
 
-g++ -std=c++20 -fwrapv -fdiagnostics-color -Wall -Wshadow -Wno-switch -Wno-format-truncation -Wno-invalid-offsetof -O2 -g $DL_STUFF "$@" \
+g++ -std=c++20 -fwrapv -fdiagnostics-color -Wall -Wshadow -Wno-format-truncation -Wno-invalid-offsetof -O2 -g $DL_STUFF "$@" \
 	src/{,lv/,comp/,tasks/,tools/}*.{c,cpp} \
 	-I./includes/ \
 	$LFLAGS -pthread -lm -lGL -o game \
