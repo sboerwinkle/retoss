@@ -13,6 +13,7 @@
 #include "../tools/rifle.h"
 
 #include "blast.h"
+#include "grenades.h"
 #include "peepers.h"
 #include "rocket.h"
 
@@ -27,9 +28,8 @@ static mover *checkShot(box *queryArea, unitvec const look, int64_t *shotOrigin,
 	mover *result;
 	do {
 		result = bcast(time, look, shotOrigin);
-		// For now, grenades and rockets can't be told apart and have different structures,
-		// so we can't really shoot them even if we wanted to.
-	} while (result == srcMover || (result && (result->type & T_MASK) == T_PROJ));
+		// Can hit anything besides a rocket
+	} while (result == srcMover || (result && (result->type & (T_MASK+ST_MASK)) == T_PROJ+ST_P_ROCKET));
 	if (!result) {
 		*time = limit;
 	} else if (limit.lt(*time)) {
@@ -100,12 +100,14 @@ static void shoot(gamestate *gs, player *p, char octopus) {
 	}
 
 	if (result && shotRule != 1) {
-		int32_t type = result->type & T_MASK;
+		int32_t type = result->type & (T_MASK+ST_MASK);
 		if (type == T_PLAYER) {
 			player *shootee = (player*) result;
 			player_hit(gs, gs->clock, shootee, 1);
 		} else if (type == T_PEEP) {
 			taskPeepers_hit(result, 1);
+		} else if (type == T_PROJ + ST_P_NADE) {
+			((taskGrenade*)result)->dying |= 128;
 		} else {
 			uint32_t soundId =
 				0xFF00'FF01

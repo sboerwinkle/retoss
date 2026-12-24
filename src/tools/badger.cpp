@@ -13,6 +13,7 @@
 #include "badger.h"
 
 #define COOLDOWN 10
+#define LAUNCH 800
 
 // TODO Same as rocket and rifle, need to centralize
 static void draw(gamestate *gs, player *p, float y, toolInst *_data) {
@@ -54,7 +55,7 @@ static void use(gamestate *gs, player *p, char input, toolInst *_data) {
 		offset vel;
 		range(i, 3) {
 			p1[i] = p->oldPos[i] + 500*look[i]/FIXP;
-			vel[i] = p->pos[i] - p->oldPos[i] + 800*look[i]/FIXP;
+			vel[i] = p->pos[i] - p->oldPos[i] + LAUNCH*look[i]/FIXP;
 		}
 
 		p->shoot += 4;

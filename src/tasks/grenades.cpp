@@ -19,8 +19,8 @@
 #include "grenades.h"
 
 #define RADIUS 100
-#define BLAST_R 5000
-#define TRIGGER_R 3000
+#define BLAST_R 6000
+#define TRIGGER_R 5000
 
 static void putVb(taskGrenade *nade, box *guess) {
 	box *tmp = velbox_alloc();
@@ -40,7 +40,7 @@ static void blowUp(gamestate *gs, taskGrenade *nade) {
 	uint32_t soundId = SND_ID_GRENADE + nade->soundId;
 	addSound(gs->clock+1, nade->pos, vel, soundId, SND_POP);
 
-	taskExplosion_add(gs, nade->oldPos, nade->pos, BLAST_R, 600, 1, nade->b);
+	taskExplosion_add(gs, nade->oldPos, nade->pos, BLAST_R, 600, 2, nade->b);
 
 	tskBlastData *blast = tskBlast_create(gs, nade->pos, vel, BLAST_R, 40, 80);
 	tskBlast_later(blast);
@@ -155,22 +155,22 @@ static char grenadePhysics(gamestate *gs, taskGrenade *nade, list<mover*> *_toCh
 		range(i, 3) dest[i] += forceDir[i] * dist / FIXP;
 		int64_t normalForce = -dot(contactVel, forceDir);
 		if (normalForce <= 0) continue;
-		if (nade->bounces) {
-			nade->bounces--;
-			range(i, 3) nade->vel[i] += normalForce * forceDir[i] * 3 / (FIXP*2);
-		} else {
-			range(i, 3) {
-				// Cancels out normal component from grenade vel and contactVel
-				nade->vel[i] += normalForce * forceDir[i] / FIXP;
-				contactVel[i] += normalForce * forceDir[i] / FIXP;
-			}
-			// contactVel bounded, it's now friction (but negative)
-			bound64(contactVel, normalForce/2);
-			// Apply friction
-			range(i, 3) {
-				dest[i] -= contactVel[i];
-				nade->vel[i] -= contactVel[i];
-			}
+
+		range(i, 3) {
+			// Cancels out normal component from contactVel
+			contactVel[i] += normalForce * forceDir[i] / FIXP;
+		}
+		// contactVel bounded, it's now friction (but negative)
+		bound64(contactVel, std::min((int64_t)30, normalForce));
+		// Apply friction
+		range(i, 3) {
+			dest[i] -= contactVel[i];
+			nade->vel[i] -= contactVel[i];
+		}
+
+		if (normalForce > 200) normalForce += normalForce - 200;
+		range(i, 3) {
+			nade->vel[i] += normalForce * forceDir[i] / FIXP;
 		}
 	}
 
@@ -221,7 +221,6 @@ static char trans(gamestate *gs, void **ptr) {
 		taskGrenade *nade = &data->l[i];
 		transMover(nade, T_PROJ+ST_P_NADE);
 		transOffset(nade->vel);
-		trans8(&nade->bounces);
 		trans8(&nade->team);
 		trans8(&nade->dying);
 		trans16(&nade->soundId);
@@ -325,7 +324,6 @@ void taskGrenades_add(gamestate *gs, offset p1, offset vel, box *parent, u16 sou
 	memcpy(nade->vel, vel, sizeof(offset));
 
 	nade->type = T_PROJ+ST_P_NADE;
-	nade->bounces = 2;
 	nade->team = team;
 	nade->dying = 0;
 	nade->soundId = soundId;

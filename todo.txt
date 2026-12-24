@@ -1,4 +1,4 @@
-- Grenades roll less
+. Grenades roll less
 - Eyebrows for reload status
 - /players to list players
 - /hide to kill (and stop respawning) some player. Special value in p->alive?
