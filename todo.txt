@@ -1,3 +1,17 @@
+- Grenades roll less
+- Eyebrows for reload status
+- /players to list players
+- /hide to kill (and stop respawning) some player. Special value in p->alive?
+	What spawns people? Level load, stock, tdmScore. Is that it?
+- Tweak how traction works.
+- /stock spawns whole team at same point
+	- /stock should probably stop assigning teams
+	- Add new /ffa command
+- Some rifle sounds not triggering
+- Shotgun
+- Skybox??
+- keep score of peeper kills
+- Verify peepers can drift if whacked with door
 - Enemies
 	. Enemies in-game and rendered
 	. Can be killed
@@ -15,13 +29,13 @@
 		Surface check is processed on a delay, so we only need to do it on the real timeline
 	- Idle velbox optimizations??
 	- Despawn if lost for too long
-	- Grenades bounce off peepers
-	- Raycast to players (rifle range?) and alert
+	. Grenades bounce off peepers
+	. Raycast to players (rifle range?) and alert
 		. cast, change states
 			Alerted enemies only raycast their target, and more aggressively
 		. un-alert if they can't re-aquire
 		. cast only periodically, with delay, from rootState
-		- Cast to random point on target when searching
+		! Cast to random point on target when searching
 			If a corner is peeking out, there is a small but non-zero chance to be seen.
 	- Alert enemy appearance
 		. red iris
@@ -55,14 +69,6 @@
 			it can see, but
 			that spot can't see the offending player
 		Maybe have some protections so it doesn't try to flee underground, that would be a problem lol
-	- Secondary spawn type (RMB with spawn tool): beacon
-		Probably have slightly different move parameters
-			further from surface, lower cruising speed
-		Regular enemies prefer to follow a beacon as opposed to a surface
-			not sure how actively they should seek beacons, as there could be many
-		They should probably attack the same as regular enemies
-			this prevents them just vacuuming up enemies for a rocket user to handle in batches
-			maybe give them no damage but increased knockback?
 - shifting level
 	- Add destructable blocks
 	- Grid of emitters with varying speeds along bottom

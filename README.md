@@ -15,7 +15,12 @@ You can technically compile it from source (see `building_for_windows.txt`), but
 
 On Linux, you have to compile from source, because that's less work for me and I assume you're probably comfortable with a shell script.
 
-Use `build.sh` to compile the project. You'll probably need to install some dependencies, but if you're familiar with how development packages are named for your distro it shouldn't be too bad.
+``` shell
+# Install dependencies. This exact command may not work for you, or may be out of date. Worked on Debian at one point.
+apt install pkg-config libglfw3-dev libpng-dev libopenal-dev libsndfile-dev
+# Build the project
+./build.sh
+```
 
 ## Server
 
@@ -42,9 +47,10 @@ Controls are (at time of writing) WASD, space, left and right mouse, and C (to d
 Currently the only levels are:
 
 - `/lv_tdm1` - the default
-- `/lv_peaks` - the other TDM (team deathmatch) level
+- `/lv_peaks`
+- `/lv_bldgs`
 
-The game considers it time to start keeping score when everybody has a team chosen (consider `/shuffle`), and then someone dies (for any reason).
+The game considers it time to start keeping score when everybody is on either Red or Blue team (consider `/shuffle 2`), and then someone dies (for any reason).
 
 Weapons are a work in progress and probably not balanced.
 The ability to set your max health is to help balance uneven teams.
