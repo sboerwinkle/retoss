@@ -7,7 +7,7 @@
 - /stock spawns whole team at same point
 	- /stock should probably stop assigning teams
 	- Add new /ffa command
-- Some rifle sounds not triggering
+. Some rifle sounds not triggering
 - Shotgun
 - Skybox??
 - keep score of peeper kills

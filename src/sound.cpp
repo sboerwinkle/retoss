@@ -88,12 +88,14 @@ static char popLimit(snd_request *r) {
 	rangeconst(i, activeSources.num) {
 		source *s = &activeSources[i];
 		if (s->sound != SND_POP) continue;
+		if (s->start != r->time) continue;
+		if (s->posType != SND_POS_COORDS) continue;
 		int64_t *p2 = s->pos;
 		int64_t x =
 			labs(p1[0]-p2[0]) +
 			labs(p1[1]-p2[1]) +
 			labs(p1[2]-p2[2]);
-		if (x < 3'000) {
+		if (x < 1'000) {
 			count++;
 			if (count >= 2) return 1;
 		}
@@ -122,8 +124,7 @@ void sound_add(snd_request *r) {
 	// With grenades, you can have a LOT at once,
 	// and that's just unpleasant.
 	// For now it's a special case.
-	// (Also, we assume SND_POP is always POS_TYPE_COORDS)
-	if (sound == SND_POP && popLimit(r)) return;
+	if (sound == SND_POP && r->posType == SND_POS_COORDS && popLimit(r)) return;
 
 	source &s = activeSources.add();
 	s.start = r->time;
