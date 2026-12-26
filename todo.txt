@@ -12,6 +12,7 @@
 - Skybox??
 - keep score of peeper kills
 - Verify peepers can drift if whacked with door
+- Editor: Something about single-edge resizing isn't working right with scaling
 - Enemies
 	. Enemies in-game and rendered
 	. Can be killed

@@ -11,9 +11,7 @@
 
 #include "player.h"
 
-// Traction is a multiplier
-static int32_t pl_traction = 4;
-static int64_t pl_walkForce = 120; // Cap on traction. Note that gravity is 30
+static int64_t pl_walkForce = 120;
 static int32_t pl_speed = 400;
 static int64_t pl_gummy = 80;
 
@@ -265,11 +263,10 @@ void pl_phys_standard(gamestate *gs, unitvec const forceDir, offset const contac
 	range(i, 3) p->vel[i] += appliedForce*forceDir[i]/FIXP;
 
 	if (forceDir[2] <= 0) {
-		// No traction (latForce), no need to do more.
+		// No traction, no need to do more.
 		return;
 	}
-	int64_t latForce = appliedForce*forceDir[2]*pl_traction/FIXP;
-	if (latForce > pl_walkForce) latForce = pl_walkForce;
+	int64_t latForce = pl_walkForce*forceDir[2]/FIXP;
 
 	unitvec rotatedDesire;
 	rotateInputDesire(rotatedDesire, desire, forceDir);
