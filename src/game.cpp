@@ -1220,9 +1220,7 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		getNum(&pos, &step);
 		int32_t start = step;
 		getNum(&pos, &start);
-		int32_t teams = 0;
-		getNum(&pos, &teams);
-		taskStock_create(gs, num, step, start, teams);
+		taskStock_create(gs, num, step, start);
 	} else if (isCmd(str, "/gungame")) {
 		char const *pos = str+8;
 		int32_t num = 5;
@@ -1231,13 +1229,12 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		getNum(&pos, &step);
 		int32_t start = step;
 		getNum(&pos, &start);
-		int32_t teams = 0;
-		getNum(&pos, &teams);
-		taskGunGame_create(gs, num, step, start, teams);
+		taskGunGame_create(gs, num, step, start);
 	} else if (isCmd(str, "/shuffle")) {
 		char const *pos = str+8;
-		int32_t numTeams = -1;
+		int32_t numTeams = 2;
 		getNum(&pos, &numTeams);
+		if (isReal) printf("%d teams /shuffle'd\n", numTeams);
 
 		list<u8> teamsPool;
 		teamsPool.init(gs->players.num);
@@ -1260,6 +1257,14 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 			teamsPool.quickRmAt(ix);
 		}
 		teamsPool.destroy();
+	} else if (isCmd(str, "/ffa")) {
+		if (isReal) puts("Free-for-all! (/ffa)");
+		rangeconst(i, gs->players.num) {
+			player *p2 = &gs->players[i];
+			p2->team = 10+i;
+			p2->pos[2] += PLAYER_SHAPE_RADIUS / 2;
+			redoSkin(p2);
+		}
 	} else if (isCmd(str, "/peep_wave")) {
 		// We do a bunch of random sampling for the spawning,
 		// which could be slow.

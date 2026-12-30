@@ -15,9 +15,28 @@
 #include "stock.h"
 
 #define RESPAWN_DELAY 45
+#define SPAWN_RESHUFFLE_TIME 60
 
 #define TIMER_ALIVE 255
+#define TIMER_RESPAWN 254
 
+struct taskStock_sa {
+	char team;
+	uint16_t spawnIx;
+};
+
+// TODO: Take my very nice display and replace it.
+//       LIVES
+//        1 MARTIN
+//       10 SIMON
+//
+//       BONUS AT:
+//        4
+//        3
+//        2
+//        1
+//
+//	I will also want to change the interpretation of the args...
 void taskStock_draw(gamestate *gs, void *_data) {
 	taskStockData *data = (taskStockData*)_data;
 	// For now we draw everything character-by-character,
@@ -75,31 +94,58 @@ void taskStock_draw(gamestate *gs, void *_data) {
 	defaultTextColor();
 }
 
-static void shuffleSpawns(gamestate *gs, taskStockData *data, char force) {
-	uint32_t seed = splitmix32(&gs->seed);
-	// We can skip the shuffling in some cases since it won't be needed
-	// immediately, but this is kind of silly since it's so quick to do
-	// anyway. It was fun for me to think about, though, so here it is.
-	if (!force && gs != rootState) return;
-
-	for (int32_t i = data->spawns.num; i > 1; i--) {
-		int32_t dest = splitmix32(&seed) % i;
-		offset_t tmp = data->spawns[i-1];
-		data->spawns[i-1] = data->spawns[dest];
-		data->spawns[dest] = tmp;
+static u32 getSpawnIx(taskStockData *data, char team) {
+	uint32_t numAssignments = data->spawnAssignments.num;
+	rangeconst(i, numAssignments) {
+		taskStock_sa &sa = data->spawnAssignments[i];
+		if (sa.team == team) {
+			return sa.spawnIx;
+		}
 	}
+	// We fell out of the loop, need to pick a spawn point for the player's team.
+
+	// A player who changes their team right as they respawn could change whether
+	// a random call is needed here, so we have to be more careful about where we
+	// pull our random info from. It's kind of inevitable that it could alter the
+	// spawn positions of subsequent players (since it changes which spawn points
+	// are taken), but we'd like it to affect as little else as possible.
+	uint32_t r = splitmix32(&data->seed);
+
+	// We don't re-use spawn points until we're forced to (because they're all assigned a team).
+	// At that point we're forced to double-up, but we won't triple-up until we're forced to.
+	// And etc - call each complete usage of all spawn points one "block" of assignments.
+	// To efficiently pick between whatever spawns are remaining in our block,
+	// we assume (and preserve) that `data->spawnAssignments` is
+	// sorted by `spawnIx` *within each block*.
+	// The final block may be incomplete.
+	// Thus, we could have (e.g.):
+	// 012313, or
+	// 012301, or
+	// 012323
+	uint32_t numSpawns = data->spawns.num;
+	int32_t spawnsTaken = numAssignments % numSpawns;
+
+	r = r % (numSpawns - spawnsTaken);
+	u32 i = numAssignments - spawnsTaken;
+	while (i < numAssignments && data->spawnAssignments[i].spawnIx <= r) {
+		r++;
+		i++;
+	}
+
+	taskStock_sa &sa = data->spawnAssignments.ins(i);
+	sa.team = team;
+	sa.spawnIx = r;
+	return r;
 }
 
-// During setup, this can be called before `data->players` has anything,
-// so don't rely on that list!
-static void respawn(gamestate *gs, taskStockData *data, int i) {
-	player *p = &gs->players[i];
+static void respawn(gamestate *gs, taskStockData *data, int pix) {
+	data->lastSpawnTime = gs->clock;
+
+	player *p = &gs->players[pix];
 	softResetPlayer(p);
 
-	// Doing the increment (and modulus) first prevents all kinds of OoB headaches
-	// (malicious serialization payload, unexpected interaction with editor...)
-	data->spawnIx = (data->spawnIx+1) % data->spawns.num;
-	int64_t *spawnPos = data->spawns[data->spawnIx].o;
+	u32 spawnIx = getSpawnIx(data, p->team);
+	int64_t *spawnPos = data->spawns[spawnIx].o;
 
 	memcpy(p->pos, spawnPos, sizeof(offset));
 	// IDK if we technically need this as well, seems reasonable
@@ -109,33 +155,29 @@ static void respawn(gamestate *gs, taskStockData *data, int i) {
 static void handleNewPlayers(gamestate *gs, taskStockData *data) {
 	while (gs->players.num > data->players.num) {
 		int i = data->players.num;
-		taskStockPlayer *pl = &data->players.add();
 		player *p = &gs->players[i];
+		taskStockPlayer *pl = &data->players.add();
 
-		// First respawn is free if they're already
-		// dead when we see them the first time.
+		// We kill them here (if they're not already dead) so the respawn
+		// at the right place (not just map center...), but we don't
+		// count it as a death.
+		killPlayer(p);
 		pl->deaths = 0;
-		pl->timer = p->alive ? TIMER_ALIVE : 0;
-
-		if (data->teams == 0) {
-			p->team = 10+i;
-		} else if (data->teams < 255) {
-			p->team = i % data->teams;
-		}
-		// Else, leave team alone
-
-		redoSkin(p);
+		pl->timer = 0;
 	}
 }
 
 static char step(gamestate *gs, void *_data) {
 	taskStockData *data = (taskStockData*)_data;
+
+	if (gs->clock == data->lastSpawnTime + SPAWN_RESHUFFLE_TIME) {
+		data->spawnAssignments.num = 0;
+	}
 	if (!data->spawns.num) return 0;
 
 	handleNewPlayers(gs, data);
 	char addLife = 1;
-	char respawnWorking = 0;
-	char respawnFinished = 0;
+	u32 numRespawns = 0;
 
 	rangeconst(i, gs->players.num) {
 		taskStockPlayer *pl = &data->players[i];
@@ -148,11 +190,15 @@ static char step(gamestate *gs, void *_data) {
 			}
 			if (pl->deaths < data->maxScore) {
 				if (pl->timer >= RESPAWN_DELAY) {
-					respawnFinished = 1;
-					pl->timer = TIMER_ALIVE;
-					respawn(gs, data, i);
+					// If more distinct teams respawn at once than there are spawn points
+					// (might be possible at the beginning of a large FFA match on a small map),
+					// the order spawn points are assigned in matters
+					// (since we don't re-use them until we're forced to).
+					// So, we just flag that a respawn is needed here, and shuffle the order
+					// when we go to do that actual respawns.
+					pl->timer = TIMER_RESPAWN;
+					numRespawns++;
 				} else {
-					respawnWorking = 1;
 					pl->timer++;
 				}
 			}
@@ -161,15 +207,32 @@ static char step(gamestate *gs, void *_data) {
 		if (pl->deaths < data->nextLife) addLife = 0;
 	}
 
+	while (numRespawns) {
+		// We could use `gs->seed` for this (player spawns are
+		// on a delay and thus very predictable), but we might
+		// as well use `data->seed` since we have it anyway.
+		u32 spawnMe = splitmix32(&data->seed) % numRespawns;
+		numRespawns--;
+
+		// This is maybe a little silly, but the idea is that the common case
+		// is one (or maybe 2) respawns at a time, so we want to optimize for
+		// that and avoid allocating a tiny one-off list just for the shuffle
+		// to use. The trade-off is that spawning a bunch of people (like for
+		// the start of the round) is O(n^2), but that probably matters less.
+		rangeconst(i, gs->players.num) {
+			if (data->players[i].timer == TIMER_RESPAWN && !spawnMe--) {
+				data->players[i].timer = TIMER_ALIVE;
+				respawn(gs, data, i);
+				break;
+			}
+		}
+	}
+
 	if (addLife) {
 		rangeconst(i, gs->players.num) {
 			data->players[i].deaths--;
 		}
 		data->nextLife += data->step;
-	}
-
-	if (respawnFinished && !respawnWorking) {
-		shuffleSpawns(gs, data, 0);
 	}
 
 	return 0;
@@ -181,13 +244,14 @@ static char trans(gamestate *gs, void **ptr) {
 		data = new taskStockData;
 		data->players.init();
 		data->spawns.init();
+		data->spawnAssignments.init();
 	}
 	trans8(&data->maxScore);
 	trans8(&data->nextLife);
 	trans8(&data->step);
 	trans8(&data->start);
-	trans8(&data->spawnIx);
-	trans8(&data->teams);
+	trans32(&data->lastSpawnTime);
+	trans32(&data->seed);
 
 	transItemCount(&data->players);
 	range(i, data->players.num) {
@@ -200,13 +264,21 @@ static char trans(gamestate *gs, void **ptr) {
 		transOffset(data->spawns[i].o);
 	}
 
+	transItemCount(&data->spawnAssignments);
+	range(i, data->spawnAssignments.num) {
+		auto &sa = data->spawnAssignments[i];
+		trans8(&sa.team);
+		trans16(&sa.spawnIx);
+	}
+
 	return 0;
 }
 
 static void copy(void **to, void *from) {
 	// Todo:
-	// We could make `spawns` copy-on-write.
-	// Could do the same in `tdmScore.cpp`.
+	// `spawns` need to get moved to a separate data section (not tasks),
+	// where they will be copy-on-write.
+	// Plus the same for `tdmScore.cpp`.
 
 	taskStockData *dest = new taskStockData;
 	*to = dest;
@@ -216,20 +288,22 @@ static void copy(void **to, void *from) {
 	dest->nextLife = src->nextLife;
 	dest->step = src->step;
 	dest->start = src->start;
-	dest->spawnIx = src->spawnIx;
-	dest->teams = src->teams;
+	dest->lastSpawnTime = src->lastSpawnTime;
+	dest->seed = src->seed;
 	dest->players.init(src->players);
 	dest->spawns.init(src->spawns);
+	dest->spawnAssignments.init(src->spawnAssignments);
 }
 
 static void destroy(void *_data) {
 	taskStockData *data = (taskStockData*)_data;
 	data->players.destroy();
 	data->spawns.destroy();
+	data->spawnAssignments.destroy();
 	delete data;
 }
 
-void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start, u8 teams) {
+void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start) {
 	taskStockData *data;
 	taskInstance *existingInst;
 
@@ -251,17 +325,16 @@ void taskStock_create(gamestate *gs, u8 maxScore, u8 step, u8 start, u8 teams) {
 	data->step = step;
 	data->nextLife = data->start = start;
 	if (!start) data->nextLife = 255;
-	data->spawnIx = 0;
-	data->teams = teams;
 	data->players.init();
+	data->spawnAssignments.init();
 
+	// We could probably leave this unset and it wouldn't matter
+	data->lastSpawnTime = gs->clock;
+
+	data->seed = splitmix32(&gs->seed);
 
 	// Reset players and grenades, game starts immediately.
 	// No fancy "get ready" text like for TDM.
-
-	shuffleSpawns(gs, data, 1);
-	range(i, gs->players.num) respawn(gs, data, i);
-	shuffleSpawns(gs, data, 0);
 
 	for (taskInstance *tsk = gs->tasks.next; tsk != &gs->tasks; tsk = tsk->next) {
 		if (tsk->defn->id == TSK_GRENADES) {

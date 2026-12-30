@@ -3,15 +3,15 @@
 - /players to list players
 - /hide to kill (and stop respawning) some player. Special value in p->alive?
 	What spawns people? Level load, stock, tdmScore. Is that it?
-- Tweak how traction works.
-- /stock spawns whole team at same point
-	- /stock should probably stop assigning teams
-	- Add new /ffa command
+. Tweak how traction works.
+. /stock spawns whole team at same point
+	. /stock should probably stop assigning teams
+	. Add new /ffa command
 . Some rifle sounds not triggering
 - Shotgun
 - Skybox??
 - keep score of peeper kills
-- Verify peepers can drift if whacked with door
+. Verify peepers can drift if whacked with door
 - Editor: Something about single-edge resizing isn't working right with scaling
 - Enemies
 	. Enemies in-game and rendered

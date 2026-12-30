@@ -20,7 +20,7 @@ public:
 	T& add();
 	void add(const T &itm);
 	void s_add(const T &itm);
-	T& ins(const T &itm, int ix);
+	T& ins(int ix);
 	char has(const T &itm) const;
 	char s_has(const T &itm) const;
 	int find(const T &itm) const;
@@ -101,16 +101,15 @@ template <typename T>
 void list<T>::s_add(const T &itm) {
 	int where = s_find(itm);
 	if (where < 0) where = ~where;
-	ins(itm, where);
+	ins(where) = itm;
 }
 
 template <typename T>
-T& list<T>::ins(const T &itm, int ix) {
+T& list<T>::ins(int ix) {
 	if (num == max) setMax(max * 2 + 1);
 	for (int i = num; i > ix; i--) {
 		items[i] = items[i-1];
 	}
-	items[ix] = itm;
 	num++;
 	return items[ix];
 }
