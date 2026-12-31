@@ -31,7 +31,7 @@ static char playerPhysLe(mover* const &a, mover* const &b) {
 void playerUpdate(gamestate *gs, player *p) {
 	// We copy `rot`=>`oldRot` when player input happens.
 	memcpy(p->oldPos, p->pos, sizeof(p->pos));
-	if (!p->alive) {
+	if (p->deadness) {
 		int divisor = 64;
 		// TODO some way to go real slow (but I'm out of net inputs for now lol)
 		if (p->shoot & 1) divisor /= 4;
@@ -104,7 +104,7 @@ void playerUpdate(gamestate *gs, player *p) {
 void playerAddBox(gamestate *gs, player *_p) {
 	player &p = *_p;
 
-	if (!p.alive) {
+	if (p.deadness) {
 		// Usually false
 		if (p.b) {
 			velbox_reclaimDead(p.b);

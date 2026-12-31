@@ -183,7 +183,7 @@ static char step(gamestate *gs, void *_data) {
 		taskStockPlayer *pl = &data->players[i];
 		player *p = &gs->players[i];
 
-		if (!p->alive) {
+		if (p->deadness == 1) {
 			if (pl->timer == TIMER_ALIVE) {
 				pl->timer = 0;
 				pl->deaths++;

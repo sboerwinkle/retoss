@@ -1,8 +1,17 @@
 . Grenades roll less
 - Eyebrows for reload status
 - /players to list players
-- /hide to kill (and stop respawning) some player. Special value in p->alive?
-	What spawns people? Level load, stock, tdmScore. Is that it?
+. /exile for players that shouldn't be respawned (e.g. dropped connections)
+	MtG reference
+- /exile improvements
+	- Really I want to just be able to actually for-real kick players off the server,
+		this would solve all my problems,
+		but it requires me to communicate that to the server
+		and rearrange any pre-broadcasted frames (or otherwise coordinate the renumbering)
+		and coordinating the change of my own index across threads (if anyone cares...)
+		and making sure nobody's keeping a `player*` that might bite me.
+	- /shuffle should ignore exiled players
+	- /stock should ignore exiled player death counts
 . Tweak how traction works.
 . /stock spawns whole team at same point
 	. /stock should probably stop assigning teams

@@ -164,7 +164,7 @@ static void handlePlay(gamestate *gs, tskTdmData *data) {
 	char aliveTeam = -1;
 	rangeconst(i, gs->players.num) {
 		player &p = gs->players[i];
-		if (!p.alive || p.team < 0 || p.team >= 2) continue;
+		if (p.deadness || p.team < 0 || p.team >= 2) continue;
 
 		// First live player seen
 		if (aliveTeam == -1) aliveTeam = p.team;
@@ -268,7 +268,9 @@ static void spawn(gamestate *gs, int i, tskTdmData *data, int32_t spawnPts) {
 static void beginRound(gamestate *gs, tskTdmData *data) {
 	int32_t spawnPts = getSpawnPts(gs, data);
 	rangeconst(i, gs->players.num) {
-		spawn(gs, i, data, spawnPts);
+		if (gs->players[i].deadness < 2) {
+			spawn(gs, i, data, spawnPts);
+		}
 	}
 
 	data->state = TSK_TDM_ST_PLAY;
@@ -293,7 +295,7 @@ static void handlePrepStart(gamestate *gs, tskTdmData *data) {
 	char hasDead = 0;
 	int32_t spawnPts = getSpawnPts(gs, data);
 	rangeconst(i, gs->players.num) {
-		if (!gs->players[i].alive) {
+		if (gs->players[i].deadness == 1) {
 			spawn(gs, i, data, spawnPts);
 			hasDead = 1;
 		}
@@ -314,7 +316,7 @@ static void handlePrepStart(gamestate *gs, tskTdmData *data) {
 static void handleDone(gamestate *gs, tskTdmData *data) {
 	int32_t spawnPts = getSpawnPts(gs, data);
 	rangeconst(i, gs->players.num) {
-		if (!gs->players[i].alive) spawn(gs, i, data, spawnPts);
+		if (gs->players[i].deadness == 1) spawn(gs, i, data, spawnPts);
 	}
 }
 
@@ -401,7 +403,7 @@ void taskTdm_spawnAll(gamestate *gs, void *_data) {
 	tskTdmData *data = (tskTdmData*)_data;
 	int32_t spawnPts = getSpawnPts(gs, data);
 	rangeconst(i, gs->players.num) {
-		if (gs->players[i].alive) spawn(gs, i, data, spawnPts);
+		if (gs->players[i].deadness < 2) spawn(gs, i, data, spawnPts);
 	}
 }
 

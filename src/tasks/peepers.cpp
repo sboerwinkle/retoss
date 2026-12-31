@@ -140,7 +140,7 @@ static void targetScan(gamestate *gs, taskPeeper *peep) {
 	player *bestTarget = NULL;
 	range(ix, gs->players.num) {
 		player *p = &gs->players[ix];
-		if (!p->alive || p->team == peep->team) continue;
+		if (p->deadness || p->team == peep->team) continue;
 		offset dx;
 		range(i, 3) dx[i] = p->oldPos[i] - peep->oldPos[i];
 		unitvec dir;

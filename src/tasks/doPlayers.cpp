@@ -15,7 +15,7 @@ static char step(gamestate *gs, void *data) {
 	}
 
 	rangeconst(i, gs->players.num) {
-		if (gs->players[i].alive) {
+		if (!gs->players[i].deadness) {
 			// This uses `bcast`, which requires stuff to have its
 			// old position populated. Must run after other stuff.
 			pl_postStep(gs, &gs->players[i]);

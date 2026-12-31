@@ -633,7 +633,7 @@ void setupFrame(player const *p, gamestate *gs, lookConfig *lookCfg) {
 
 	memcpy(gfx_camPos1, p->oldPos, sizeof(offset));
 	memcpy(gfx_camPos2, p->pos, sizeof(offset));
-	int64_t hovDist = p->alive ? lookCfg->hovDist : 0;
+	int64_t hovDist = p->deadness ? 0 : lookCfg->hovDist;
 
 	// This also populates `gfx_nearMovers`, so we call it even when we're dead.
 	// Could skip most of it in that case, but why bother.

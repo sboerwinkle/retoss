@@ -54,7 +54,7 @@ void softResetPlayer(player *_p) {
 	p.jump = 0;
 	p.shoot = 0;
 	p.interact = 0;
-	p.alive = 1;
+	p.deadness = 0;
 	p.hits = 0;
 	p.hitsCooldown = 0;
 	range(i, 3) {
@@ -87,7 +87,7 @@ void setupPlayers(gamestate *gs, int numPlayers) {
 }
 
 void killPlayer(player *p) {
-	p->alive = 0;
+	p->deadness |= 1;
 }
 
 void validateDimens(offset dimens) {
@@ -452,7 +452,7 @@ void prepareGamestateForLoad(gamestate *gs, char strictness) {
 			if (strictness < 0) {
 				memcpy(gs->players[i].pos, tmp[i].pos, sizeof(offset));
 				memcpy(gs->players[i].vel, tmp[i].vel, sizeof(offset));
-				gs->players[i].alive = tmp[i].alive;
+				gs->players[i].deadness = tmp[i].deadness;
 			}
 		}
 	}
@@ -764,7 +764,7 @@ static void transPlayer(player *p) {
 	trans8(&p->jump);
 	trans8(&p->shoot);
 	trans8(&p->interact);
-	trans8(&p->alive);
+	trans8(&p->deadness);
 	trans8(&p->team);
 	trans8(&p->loadout);
 	trans8(&p->hits);

@@ -1308,6 +1308,22 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 		killPlayer(p);
 	} else if (isCmd(str, "/respawn")) {
 		softResetPlayer(p);
+	} else if (isCmd(str, "/exile")) {
+		char const *pos = str+6;
+		int32_t who;
+		if (!getNum(&pos, &who)) {
+			if (isMe && isReal) puts("/exile requires arg");
+		} else if (who < 0 || who >= gs->players.num) {
+			if (isMe && isReal) {
+				printf("/exile: Bad arg, %d players exist\n", gs->players.num);
+			}
+		} else {
+			player *p2 = &gs->players[who];
+			p2->deadness ^= 2;
+			if (isReal) {
+				printf("/exile: Player %d %sexiled\n", who, (p2->deadness & 2) ? "" : "UN-");
+			}
+		}
 	} else {
 		// If unprocessed, "main.cpp" puts this in a text chat buffer.
 		// We don't render that though, so it's basically lost.
@@ -1376,7 +1392,7 @@ static int getTeamShirt(char team) {
 }
 
 static void drawPlayer(player *p, float alpha) {
-	if (!p->alive) return;
+	if (p->deadness) return;
 
 	float tint_alpha = 0.5;
 	if (p->hits < p->maxHits) tint_alpha = 0.3 * p->hits / p->maxHits;
@@ -1495,7 +1511,7 @@ static void drawCrosshair(gamestate *gs, player *self) {
 		y = 0;
 	}
 
-	if (self->alive) {
+	if (!self->deadness) {
 		toolInst *tool = self->tool;
 		(*tool->defn->draw)(gs, self, y, tool);
 		if (subject && (subject->type & FLAG_INTERACT)) {
@@ -1571,7 +1587,7 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 	}
 	tint(0, 0, 0, 0); // Clear tint.
 
-	if (ctrlPressed && p->alive) {
+	if (ctrlPressed && !p->deadness) {
 		drawJumpGuide(p->oldPos, yaw);
 	}
 
@@ -1596,7 +1612,7 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 	drawCrosshair(gs, p);
 
 	// Draw hearts for player health
-	if (p->alive) {
+	if (!p->deadness) {
 		centeredGrid2d(96);
 		selectTex2d(1, 64, 64);
 		double heartsOffset = -4*p->maxHits + 0.5;
