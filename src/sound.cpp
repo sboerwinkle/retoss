@@ -29,6 +29,8 @@ struct soundId {
 	uint32_t id;
 };
 
+#define SILENT_DIST_FACTOR 7.0
+
 static list<source> activeSources;
 static list<soundId> soundIds;
 static int soundIdWindowFrames = 3;
@@ -103,7 +105,29 @@ static char popLimit(snd_request *r) {
 	return 0;
 }
 
-void sound_add(snd_request *r) {
+static char tooFar(offset p1, offset p2, int sound) {
+	double silentDist = SILENT_DIST_FACTOR * refDists[sound];
+	double d_sq = 0;
+	range(i, 3) {
+		double x = p1[i] - p2[i];
+		d_sq += x*x;
+	}
+	return d_sq >= silentDist * silentDist;
+}
+
+void sound_add(snd_request *r, offset listener) {
+	int sound = r->sound;
+	if (sound < 0 || sound >= NUM_SOUNDS) {
+		printf("WARN: Invalid sound # %d\n", sound);
+		sound = 0;
+	}
+
+	// We do this check before the check against soundIds
+	// because there might be a lot of distant sounds.
+	// Our soundIds check is just a linear search, so we
+	// would like to keep that list small.
+	if (tooFar(r->pos, listener, sound)) return;
+
 	rangeconst(i, soundIds.num) {
 		soundId &s = soundIds[i];
 		if (
@@ -120,7 +144,6 @@ void sound_add(snd_request *r) {
 		s.time = r->time;
 	}
 
-	int sound = r->sound;
 	// With grenades, you can have a LOT at once,
 	// and that's just unpleasant.
 	// For now it's a special case.
@@ -133,11 +156,6 @@ void sound_add(snd_request *r) {
 	memcpy(s.vel, r->vel, sizeof(offset));
 	s.posType = r->posType;
 	alGenSources(1, &s.alSrc);
-
-	if (sound < 0 || sound >= NUM_SOUNDS) {
-		printf("WARN: Invalid sound # %d\n", sound);
-		sound = 0;
-	}
 	alSourcei(s.alSrc, AL_BUFFER, alBuffers[sound]);
 	alSourcef(s.alSrc, AL_REFERENCE_DISTANCE, refDists[sound]);
 
@@ -269,6 +287,10 @@ void sound_init() {
 	loadSound(1700, "assets/sounds/whoosh_a.mp3", counter++);
 	loadSound(1700, "assets/sounds/whoosh_b.mp3", counter++);
 	loadSound(1700, "assets/sounds/whoosh_c.mp3", counter++);
+	loadSound(1400, "assets/sounds/tone.mp3", counter++);
+	if (counter != NUM_SOUNDS) {
+		puts("WARN: Mismatch between defined sound IDs (soundIds.h) and sounds loaded from disk (sound.cpp)");
+	}
 }
 
 void sound_destroy() {

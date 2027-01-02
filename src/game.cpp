@@ -1351,7 +1351,7 @@ void renderThreadSwitchOff() {
 }
 
 // GGC = game-graphics communication
-static void checkGgc() {
+static void checkGgc(player *p) {
 	list<ggc_msg> &l = *msgs_gfx;
 	rangeconst(i, l.num) {
 		ggc_msg &m = l[i];
@@ -1360,7 +1360,7 @@ static void checkGgc() {
 		} else if (m.type == GGC_DYNTEX_OLD) {
 			oldDyntexHolder(m.data.texHolder);
 		} else if (m.type == GGC_SND) {
-			sound_add(&m.data.snd);
+			sound_add(&m.data.snd, p->oldPos);
 		}
 		ggcDestroy(&m);
 	}
@@ -1548,8 +1548,8 @@ void draw(gamestate *gs, float interpRatio, long drawingNanos, long totalNanos) 
 	gfx_interpRatio = interpRatio;
 	int32_t now = gs->clock;
 
-	checkGgc();
 	player *p = &gs->players[myPlayer];
+	checkGgc(p);
 	// Above a couple % on the performance meter,
 	// you can see flickering in the direction of the jump guide
 	// if you're turning fast. Simplest fix is capture the yaw

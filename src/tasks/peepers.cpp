@@ -29,6 +29,8 @@ static const int32_t SK_THRESH=400;
 static const int32_t SK_HORIZ=80;
 static const int32_t SK_RETURN_TIME=90;
 
+static u16 soundIdCounter = 0;
+
 // Used for debug testing
 //int32_t bumpx=300'000, bumpv=1'000;
 
@@ -42,6 +44,12 @@ static const int32_t SK_RETURN_TIME=90;
 #define ACTIVE_RECHECK_TIME 3
 
 #define TARGET_RECHECK_TIME 15
+
+static u32 getSoundId() {
+	// We use the fact that the low bits vary between peepers
+	// to make sure they don't refresh sounds all at once
+	return SND_ID_PEEPER + (soundIdCounter++);
+}
 
 // TODO Peepers can probably coast along for several frames at a time while idle,
 //      which means their physics can avoid continuous re-checks in that state
@@ -385,8 +393,23 @@ static char peeperPhysics(gamestate *gs, taskPeeper *peep, list<mover*> *_toChec
 	memcpy(peep->pos, dest, sizeof(dest));
 
 	// The only way to kill us (since the last time we checked) sets hp to exactly 0
-	return !peep->hp;
+	if (!peep->hp) return 1;
+
+	// Every 4th frame we need to start the new SND_TONE (they last 4 frames, not counting fade out/in)
+	// Mix the clock with soundId so they don't all renew at once
+	if (!((gs->clock + peep->unsynced_soundId) & 3)) {
+		// Nothing gamestate-altering can happen in here! Depends on unsynced value!
+
+		// We just want to cycle through 16 soundIds (= approx 4 seconds, plenty of time),
+		// and conveniently the bit we'd overflow into is not set for SND_PEEPER
+		// (actually, the whole nibble)
+		peep->unsynced_soundId = (peep->unsynced_soundId + 0x1'0000) & ~0x00F0'0000;
+		addSound(gs->clock, peep->oldPos, peep->vel, peep->unsynced_soundId, SND_TONE);
+	}
+
+	return 0;
 }
+static_assert((SND_ID_PEEPER & 0xF0'0000) == 0, "SND_ID_PEEPER should have those bits cleared, we assume they're off");
 
 static char trans(gamestate *gs, void **ptr) {
 	if (seriz_reading) *ptr = new taskPeeperData;
@@ -410,6 +433,9 @@ static char trans(gamestate *gs, void **ptr) {
 		if (peep->target != -1) {
 			transOffset(peep->targetPos);
 			transOffset(peep->targetVel);
+		}
+		if (seriz_reading) {
+			peep->unsynced_soundId = getSoundId();
 		}
 	}
 
@@ -539,6 +565,8 @@ void taskPeepers_add(gamestate *gs, offset p0, offset vel, box *parent, char tea
 	peep->target = -1;
 	peep->seed = splitmix32(&gs->seed);
 	peep->actCooldown = splitmix32(&peep->seed) % (IDLE_SK_TIME * IDLE_RECHECK_ITERS);
+
+	peep->unsynced_soundId = getSoundId();
 
 	// a dead box with the right parent
 	peep->b = velbox_alloc();

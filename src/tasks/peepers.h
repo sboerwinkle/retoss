@@ -17,6 +17,14 @@ struct taskPeeper : disc {
 	char target;
 	char actCooldown;
 	uint32_t seed;
+
+	// Peepers can be very long-lived, so tracking the next free soundId is a pain.
+	// Instead we just keep a big global counter and let it roll over, but I don't
+	// bother to serialize this. "unsynced_" is to remind me not to use this for
+	// important things. It's fine as a soundId, since sounds are processed on
+	// the graphics thread (so we already avoid letting them impact gamestate
+	// at all).
+	u32 unsynced_soundId;
 };
 struct taskPeeperData {
 	list<taskPeeper> l;
