@@ -1324,6 +1324,21 @@ char processTxtCmd(gamestate *gs, player *p, char *str, char isMe, char isReal) 
 				printf("/exile: Player %d %sexiled\n", who, (p2->deadness & 2) ? "" : "UN-");
 			}
 		}
+	} else if (isCmd(str, "/players")) {
+		if (isMe && isReal) {
+			char const *const noname = "(no name)";
+			rangeconst(i, gs->players.num) {
+				player *p2 = &gs->players[i];
+				char const *name;
+				if (p2->skin) {
+					name = p2->skin->descr.str;
+				} else {
+					name = noname;
+				}
+				char const *exiled = p2->deadness >= 2 ? " (E)" : "";
+				printf("%2d: %s%s\n", i, name, exiled);
+			}
+		}
 	} else {
 		// If unprocessed, "main.cpp" puts this in a text chat buffer.
 		// We don't render that though, so it's basically lost.

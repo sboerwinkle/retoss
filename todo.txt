@@ -1,6 +1,6 @@
 . Grenades roll less
 - Eyebrows for reload status
-- /players to list players
+. /players to list players
 . /exile for players that shouldn't be respawned (e.g. dropped connections)
 	MtG reference
 - /exile improvements
@@ -16,7 +16,8 @@
 . /stock spawns whole team at same point
 	. /stock should probably stop assigning teams
 	. Add new /ffa command
-. Some rifle sounds not triggering
+- Some rifle sounds not triggering
+	Got this again for octopus rifle, is this important?
 - Shotgun
 - Skybox??
 - keep score of peeper kills
